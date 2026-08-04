@@ -60,17 +60,17 @@ export default function Hero({ onSelectCategory, onScrollToCourses, onOpenSample
 
       {/* Main Title */}
       <h1 className="relative z-10 text-4xl sm:text-6xl lg:text-7xl font-extrabold text-center tracking-tight max-w-5xl leading-tight sm:leading-none mb-6">
-        <span className="block text-slate-100 drop-shadow-md">
-          AI부터 정리수납까지
+        <span className="block text-slate-100 drop-shadow-md text-2xl sm:text-4xl lg:text-5xl mb-3 font-bold">
+          마음속에 묻어둔 꿈, 아직 그대로인가요?
         </span>
-        <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-300 to-amber-300 text-glow">
-          원하는 지식을 확실하게 배우는 곳
+        <span className="bg-clip-text text-transparent bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 gold-glow-text drop-shadow-lg">
+          지금 다시 꺼내보세요.
         </span>
       </h1>
 
       {/* Subtitle */}
-      <p className="relative z-10 text-slate-400 text-base sm:text-xl text-center max-w-2xl font-light mb-12 leading-relaxed">
-        "전문가 맞아?"라는 의문 없이, 검증된 지니 튜터의 이력과 실제 수강생의 결과물로 말합니다. 원하는 카테고리를 터치해 클래스를 탐색해보세요.
+      <p className="relative z-10 text-slate-300 text-base sm:text-xl text-center max-w-3xl font-normal mb-12 leading-relaxed drop-shadow">
+        취미 생활부터 자격증 취득까지, 당신의 새로운 도전을 함께합니다.
       </p>
 
       {/* CTA Button Group */}
