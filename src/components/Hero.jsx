@@ -81,46 +81,23 @@ export default function Hero({ onSelectCategory, onScrollToCourses, onOpenSample
         </button>
       </div>
 
-      {/* 3D Jelly Glass Square Category Buttons (Matching reference image specification!) */}
+      {/* Category Square Cards with clean full image display without cropping or bottom darkening */}
       <div className="relative z-10 w-full max-w-5xl">
-        <div className="text-center mb-6">
-          <span className="text-xs font-mono text-indigo-400 uppercase tracking-widest bg-indigo-950/60 px-3 py-1 rounded-md border border-indigo-800/40">
-            Click 3D Glass Category Menu
-          </span>
-        </div>
-
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 px-2">
           {categories.filter(c => c.id !== 'all').map((cat) => (
             <div
               key={cat.id}
               onClick={() => onSelectCategory(cat.id)}
-              className="jelly-3d-button aspect-square p-6 flex flex-col items-center justify-between cursor-pointer group"
+              className="relative aspect-square rounded-[36px] overflow-hidden cursor-pointer group transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-indigo-500/30"
               style={{
-                transform: `perspective(1000px) rotateX(${mousePos.y * -5}deg) rotateY(${mousePos.x * 5}deg)`,
+                transform: `perspective(1000px) rotateX(${mousePos.y * -2}deg) rotateY(${mousePos.x * 2}deg)`,
               }}
             >
-              {/* Inner 3D Glass Icon Showcase */}
-              <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-indigo-500/40 via-blue-400/30 to-amber-400/30 border border-white/40 flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform duration-300">
-                <span className="text-4xl sm:text-5xl filter drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)]">
-                  {cat.crystalIcon}
-                </span>
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400 shadow-gold-glow animate-pulse" />
-              </div>
-
-              {/* Title & Description */}
-              <div className="text-center mt-3 z-10">
-                <h3 className="font-mono text-base sm:text-lg font-bold text-white group-hover:text-amber-300 transition-colors">
-                  {cat.name}
-                </h3>
-                <p className="text-[11px] sm:text-xs text-indigo-100/80 font-light line-clamp-1 mt-1">
-                  {cat.description}
-                </p>
-              </div>
-
-              {/* Neon Glow Footer Tag */}
-              <div className="mt-2 text-[10px] font-mono text-amber-300/90 bg-black/30 px-2.5 py-0.5 rounded-full border border-amber-400/30">
-                EXPLORE 3D →
-              </div>
+              <img
+                src={cat.image}
+                alt={cat.name}
+                className="w-full h-full object-cover rounded-[36px] block group-hover-shake"
+              />
             </div>
           ))}
         </div>

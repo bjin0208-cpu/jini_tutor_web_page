@@ -6,6 +6,7 @@ export const categories = [
     icon: '🤖', 
     description: '생성형 AI로 업무 자동화부터 콘텐츠 창작까지 10배 빠르게!',
     crystalIcon: '🔮',
+    image: '/images/categories/ai-category.png',
     bgGradient: 'from-purple-600/30 to-indigo-600/30'
   },
   { 
@@ -14,6 +15,7 @@ export const categories = [
     icon: '🎨', 
     description: '디자인 전공 없이도 3분 만에 전문가급 마케팅 에셋 제작',
     crystalIcon: '💎',
+    image: '/images/categories/canva-category.png',
     bgGradient: 'from-blue-600/30 to-cyan-600/30'
   },
   { 
@@ -22,6 +24,7 @@ export const categories = [
     icon: '🧹', 
     description: '공간 가치를 200% 올려주는 전문가 실전 정리수납 노하우',
     crystalIcon: '✨',
+    image: '/images/categories/organize-category.png',
     bgGradient: 'from-amber-600/30 to-yellow-600/30'
   },
   { 
@@ -30,6 +33,7 @@ export const categories = [
     icon: '🧵', 
     description: '나만의 리빙 브랜드 창업이 가능한 감성 수공예 클래스',
     crystalIcon: '👑',
+    image: '/images/categories/craft-category.jpg',
     bgGradient: 'from-emerald-600/30 to-teal-600/30'
   },
 ];
