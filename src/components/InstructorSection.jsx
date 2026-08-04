@@ -4,8 +4,20 @@ import { instructorInfo } from '../data/courses';
 
 export default function InstructorSection() {
   return (
-    <section id="instructor" className="py-24 px-4 sm:px-6 lg:px-8 relative bg-[#090d16]/90 border-t border-b border-indigo-500/20">
-      <div className="max-w-7xl mx-auto">
+    <section id="instructor" className="py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden border-t border-b border-indigo-500/20">
+      
+      {/* Background Image Layer (Vertically compressed to fit section ratio) */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <img
+          src="/images/instructor-bg.jpg"
+          alt="Instructor Background"
+          className="w-full h-full object-fill opacity-90"
+        />
+        {/* Soft dark blend overlay for text contrast */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#090d16]/40 via-transparent to-[#090d16]/50" />
+      </div>
+
+      <div className="max-w-7xl mx-auto relative z-10">
         
         {/* Section Header */}
         <div className="text-center mb-16">
