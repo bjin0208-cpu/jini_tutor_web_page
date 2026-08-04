@@ -52,12 +52,12 @@ export default function Hero({ onSelectCategory, onScrollToCourses, onOpenSample
         }}
       />
 
-      {/* 3D Gold Graphic Main Title (Image 2) */}
-      <div className="relative z-10 max-w-4xl w-full mb-10 px-4 flex justify-center">
+      {/* 3D Gold Graphic Main Title (Aligned with max-w-5xl category grid width) */}
+      <div className="relative z-10 max-w-5xl w-full mb-10 px-2 sm:px-4 flex justify-center">
         <img
           src="/images/hero-title-gold.png"
           alt="마음속에 묻어둔 꿈, 아직 그대로인가요? 지금 다시 꺼내보세요. 취미 생활부터 자격증 취득까지, 당신의 새로운 도전을 함께합니다."
-          className="w-full max-w-3xl h-auto object-contain filter drop-shadow-[0_10px_30px_rgba(245,158,11,0.25)]"
+          className="w-full max-w-5xl h-auto object-contain filter drop-shadow-[0_10px_30px_rgba(245,158,11,0.25)]"
         />
       </div>
 
