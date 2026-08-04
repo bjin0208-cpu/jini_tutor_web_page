@@ -52,12 +52,6 @@ export default function Hero({ onSelectCategory, onScrollToCourses, onOpenSample
         }}
       />
 
-      {/* Hero Badge */}
-      <div className="relative z-10 inline-flex items-center space-x-2 px-4 py-2 rounded-full bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-amber-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-mono mb-8 backdrop-blur-md animate-float">
-        <Sparkles className="w-4 h-4 text-amber-400 animate-spin-slow" />
-        <span>3D 크리스탈 유리아트 스타일 프리미엄 에듀 스페이스</span>
-      </div>
-
       {/* Main Title */}
       <h1 className="relative z-10 text-4xl sm:text-6xl lg:text-7xl font-extrabold text-center tracking-tight max-w-5xl leading-tight sm:leading-none mb-6">
         <span className="block text-slate-100 drop-shadow-md text-2xl sm:text-4xl lg:text-5xl mb-3 font-bold">
