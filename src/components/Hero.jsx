@@ -21,6 +21,17 @@ export default function Hero({ onSelectCategory, onScrollToCourses, onOpenSample
   return (
     <section id="hero" className="relative min-h-[90vh] flex flex-col justify-center items-center py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
       
+      {/* Background Attached Image Layer */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <img
+          src="/images/hero-bg.png"
+          alt="Hero Background"
+          className="w-full h-full object-cover object-center opacity-95"
+        />
+        {/* Seamless dark blend at the bottom */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-[#090d16]" />
+      </div>
+
       {/* Background Parallax Neon Orbs */}
       <div 
         className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none transition-transform duration-200 ease-out"
