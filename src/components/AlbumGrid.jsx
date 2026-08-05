@@ -47,7 +47,7 @@ export default function AlbumGrid({ selectedCategory, onSelectCategory, onOpenSa
         {filteredCourses.map((course) => (
           <div
             key={course.id}
-            className="glass-card glass-card-hover rounded-3xl overflow-hidden flex flex-col justify-between border border-indigo-500/25 group relative"
+            className="jelly-3d-card rounded-[2.4rem] overflow-hidden flex flex-col justify-between group relative transition-all duration-300 hover:-translate-y-2"
           >
             {/* Card Header & Thumbnail */}
             <div>

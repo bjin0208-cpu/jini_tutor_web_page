@@ -42,7 +42,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
               className="text-slate-300 hover:text-indigo-400 transition-colors flex items-center space-x-1"
             >
               <ShieldCheck className="w-4 h-4 text-amber-400 inline" />
-              <span>강사 신뢰 검증</span>
+              <span>CLASS/강사 소개</span>
             </button>
             <button 
               onClick={() => onScrollTo('courses')}
@@ -54,7 +54,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
               onClick={() => onScrollTo('reviews')}
               className="text-slate-300 hover:text-indigo-400 transition-colors"
             >
-              생생 수강후기
+              수강 후기
             </button>
             <button 
               onClick={() => onScrollTo('faq')}
@@ -117,7 +117,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
             onClick={() => { onScrollTo('instructor'); setMobileMenuOpen(false); }}
             className="block w-full text-left py-2 text-amber-400 font-medium"
           >
-            🛡️ 강사 신뢰 검증
+            🛡️ CLASS/강사 소개
           </button>
           <button 
             onClick={() => { onScrollTo('courses'); setMobileMenuOpen(false); }}
@@ -129,7 +129,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
             onClick={() => { onScrollTo('reviews'); setMobileMenuOpen(false); }}
             className="block w-full text-left py-2 text-slate-200 font-medium"
           >
-            수강생 후기
+            수강 후기
           </button>
           <button 
             onClick={() => { onScrollTo('faq'); setMobileMenuOpen(false); }}
