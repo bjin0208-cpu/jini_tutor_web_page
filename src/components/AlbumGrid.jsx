@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Star, Play, ShoppingCart, Sparkles, CheckCircle2, Ticket } from 'lucide-react';
-import { categories, coursesData } from '../data/courses';
+import { categories } from '../data/courses';
 
-export default function AlbumGrid({ selectedCategory, onSelectCategory, onOpenSample, onOpenPayment }) {
+export default function AlbumGrid({ courses, selectedCategory, onSelectCategory, onOpenSample, onOpenPayment }) {
   const filteredCourses = selectedCategory === 'all'
-    ? coursesData
-    : coursesData.filter(c => c.category === selectedCategory);
+    ? courses
+    : courses.filter(c => c.category === selectedCategory);
 
   return (
     <section id="courses" className="py-24 px-4 sm:px-6 lg:px-8 relative max-w-7xl mx-auto">

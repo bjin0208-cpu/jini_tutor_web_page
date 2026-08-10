@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Star, MessageSquareQuote, CheckCircle, PenSquare, Upload, X, Image as ImageIcon, Sparkles, Check } from 'lucide-react';
-import { reviewsData, coursesData } from '../data/courses';
+import { coursesData } from '../data/courses';
 
-export default function MarqueeReviews() {
-  const [reviews, setReviews] = useState(reviewsData);
+export default function MarqueeReviews({ reviews, setReviews }) {
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   // Form state

@@ -17,7 +17,11 @@ import AdminDrawer from './components/AdminDrawer';
 import AuthModal from './components/AuthModal';
 import RefundPolicyModal from './components/RefundPolicyModal';
 
+import { coursesData, reviewsData } from './data/courses';
+
 export default function App() {
+  const [courses, setCourses] = useState(coursesData);
+  const [reviews, setReviews] = useState(reviewsData);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sampleCourse, setSampleCourse] = useState(null);
   const [paymentItem, setPaymentItem] = useState(null);
@@ -77,6 +81,7 @@ export default function App() {
 
         {/* Naver Blog Album Grid Category Class Section */}
         <AlbumGrid
+          courses={courses}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onOpenSample={(course) => setSampleCourse(course)}
@@ -90,7 +95,7 @@ export default function App() {
         />
 
         {/* Infinite Marquee Student Reviews */}
-        <MarqueeReviews />
+        <MarqueeReviews reviews={reviews} setReviews={setReviews} />
 
         {/* FAQ Accordion */}
         <FaqSection />
@@ -134,7 +139,13 @@ export default function App() {
       )}
 
       {isAdminOpen && (
-        <AdminDrawer onClose={() => setIsAdminOpen(false)} />
+        <AdminDrawer
+          courses={courses}
+          setCourses={setCourses}
+          reviews={reviews}
+          setReviews={setReviews}
+          onClose={() => setIsAdminOpen(false)}
+        />
       )}
 
       {isAuthOpen && (

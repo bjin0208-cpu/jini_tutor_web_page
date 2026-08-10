@@ -33,15 +33,39 @@ export default function SampleModal({ course, onClose, onOpenPayment }) {
 
         {/* Video Player Box */}
         <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-950 border border-indigo-500/30 flex items-center justify-center">
-          <div className="text-center p-6 space-y-3">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-amber-500 mx-auto flex items-center justify-center text-white shadow-glass-glow animate-pulse">
-              <Play className="w-8 h-8 fill-current ml-1" />
+          {course.sampleVideo ? (
+            <video
+              src={course.sampleVideo}
+              controls
+              autoPlay
+              className="w-full h-full object-cover"
+            />
+          ) : course.sampleVideoUrl && (course.sampleVideoUrl.includes('youtube.com') || course.sampleVideoUrl.includes('youtu.be') || course.sampleVideoUrl.includes('/embed/')) ? (
+            <iframe
+              src={course.sampleVideoUrl}
+              title={course.title}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            ></iframe>
+          ) : course.sampleVideoUrl ? (
+            <video
+              src={course.sampleVideoUrl}
+              controls
+              autoPlay
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="text-center p-6 space-y-3">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-amber-500 mx-auto flex items-center justify-center text-white shadow-glass-glow animate-pulse">
+                <Play className="w-8 h-8 fill-current ml-1" />
+              </div>
+              <h4 className="text-base font-bold text-white">무료 샘플 강의 영상 (1강: 오리엔테이션 & 핵심 프레임워크)</h4>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                실제 1강 맛보기 동영상이 재생됩니다. 지니 튜터의 세심하고 정직한 설명 퀄리티를 미리 경험하세요.
+              </p>
             </div>
-            <h4 className="text-base font-bold text-white">무료 샘플 강의 영상 (1강: 오리엔테이션 & 핵심 프레임워크)</h4>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
-              실제 1강 맛보기 동영상이 재생됩니다. 지니 튜터의 세심하고 정직한 설명 퀄리티를 미리 경험하세요.
-            </p>
-          </div>
+          )}
         </div>
 
         {/* Instructor Verification Overlay Box */}
