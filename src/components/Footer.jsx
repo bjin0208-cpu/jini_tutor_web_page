@@ -13,7 +13,7 @@ export default function Footer({ onOpenRefundModal }) {
             <span className="font-mono text-lg font-bold text-white">지니튜터클래스</span>
           </div>
           <p className="text-slate-400 font-light leading-relaxed max-w-sm">
-            AI 활용, 캔바 디렉팅, 정리수납 기술, 수공예품 제작 등 실용 지식과 취미를 배울 수 있는 프리미엄 에듀 스페이스입니다.
+            AI 활용, 캔바 활용, 정리력, 수공예 등 실용 지식과 취미를 배울 수 있는 프리미엄 에듀 스페이스입니다.
           </p>
           <div className="text-[11px] text-slate-500 font-mono">
             상호: 지니튜터클래스 (jinitutorclass) | 대표: 지니 튜터 | 사업자등록 준비 중<br />

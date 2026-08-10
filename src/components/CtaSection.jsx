@@ -23,7 +23,7 @@ export default function CtaSection({ onScrollToCourses, onOpenPayment }) {
           </h2>
 
           <p className="text-slate-300 text-sm sm:text-base font-light">
-            AI 툴 활용부터 캔바 디자인, 전문가 정리수납 노하우, 수공예품 브랜드 창업까지. 가장 실용적인 지식의 문이 열립니다.
+            AI 툴 활용부터 캔바 디자인, 전문가 정리력 노하우, 수공예품 브랜드 창업까지. 가장 실용적인 지식의 문이 열립니다.
           </p>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">

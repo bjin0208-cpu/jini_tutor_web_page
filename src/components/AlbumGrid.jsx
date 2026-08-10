@@ -25,19 +25,19 @@ export default function AlbumGrid({ selectedCategory, onSelectCategory, onOpenSa
       </div>
 
       {/* Category Filter Pills (Album categories) */}
-      <div className="flex flex-wrap items-center justify-center gap-2 mb-12">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 max-w-4xl mx-auto mb-12">
         {categories.map((cat) => (
           <button
             key={cat.id}
             onClick={() => onSelectCategory(cat.id)}
-            className={`px-5 py-2.5 rounded-2xl font-mono text-xs sm:text-sm font-semibold transition-all duration-300 flex items-center space-x-2 border ${
+            className={`w-full py-3 px-2 sm:px-3 rounded-2xl font-mono text-xs sm:text-sm font-semibold transition-all duration-300 flex items-center justify-center space-x-1.5 border text-center ${
               selectedCategory === cat.id
-                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-white/40 shadow-glass-glow scale-105'
+                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white border-white/40 shadow-glass-glow scale-105 z-10'
                 : 'bg-[#13192b]/60 text-slate-300 border-indigo-500/20 hover:border-indigo-500/50 hover:text-white'
             }`}
           >
-            <span>{cat.icon}</span>
-            <span>{cat.name}</span>
+            <span className="shrink-0">{cat.icon}</span>
+            <span className="whitespace-nowrap">{cat.name}</span>
           </button>
         ))}
       </div>

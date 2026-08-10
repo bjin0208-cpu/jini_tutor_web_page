@@ -21,7 +21,7 @@ export default function FreeSampleBanner({ onOpenPayment, onOpenSample }) {
             <h3 className="text-2xl sm:text-4xl font-extrabold text-white leading-tight">
               1개월 전 과목 무제한 수강권 멤버십<br />
               <span className="bg-clip-text text-transparent bg-gradient-to-r from-amber-300 to-indigo-300">
-                AI + 캔바 + 정리수납 전 강좌를 자유롭게!
+                AI + 캔바 + 정리력 전 강좌를 자유롭게!
               </span>
             </h3>
 

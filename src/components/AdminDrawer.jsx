@@ -15,7 +15,7 @@ export default function AdminDrawer({ onClose }) {
       id: Date.now(),
       title: newTitle,
       category: newCategory,
-      categoryName: newCategory === 'ai' ? 'AI 활용' : newCategory === 'canva' ? '캔바 디렉팅' : newCategory === 'organize' ? '정리수납' : '수공예품',
+      categoryName: newCategory === 'ai' ? 'AI 활용' : newCategory === 'canva' ? '캔바 활용' : newCategory === 'organize' ? '정리력' : '수공예',
       type: 'online',
       typeName: '온라인 동영상',
       instructor: '지니 튜터',
@@ -105,9 +105,9 @@ export default function AdminDrawer({ onClose }) {
                   className="bg-[#090d16] border border-indigo-500/30 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono"
                 >
                   <option value="ai">AI 활용</option>
-                  <option value="canva">캔바 디렉팅</option>
-                  <option value="organize">정리수납</option>
-                  <option value="handicraft">수공예품</option>
+                  <option value="canva">캔바 활용</option>
+                  <option value="organize">정리력</option>
+                  <option value="handicraft">수공예</option>
                 </select>
 
                 <input
