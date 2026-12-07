@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import useAdminAuth from './hooks/useAdminAuth';
 import Header from './components/Header';
+import PasswordRecovery from './components/PasswordRecovery';
 import Hero from './components/Hero';
 import InstructorSection from './components/InstructorSection';
 import AlbumGrid from './components/AlbumGrid';
@@ -20,7 +21,18 @@ import RefundPolicyModal from './components/RefundPolicyModal';
 
 import { coursesData, reviewsData } from './data/courses';
 
+function isRecoveryLanding() {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  return window.location.pathname === '/reset-password' || hash.get('type') === 'recovery' || hash.has('error_code');
+}
+
 export default function App() {
+  const [recovering, setRecovering] = useState(isRecoveryLanding);
+  if (recovering) return <PasswordRecovery onFinish={() => { window.history.replaceState(null, '', '/'); setRecovering(false); }} />;
+  return <Homepage />;
+}
+
+function Homepage() {
   const auth = useAdminAuth();
   const [courses, setCourses] = useState(coursesData);
   const [reviews, setReviews] = useState(reviewsData);
