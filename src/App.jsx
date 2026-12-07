@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import useAdminAuth from './hooks/useAdminAuth';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import InstructorSection from './components/InstructorSection';
@@ -20,6 +21,7 @@ import RefundPolicyModal from './components/RefundPolicyModal';
 import { coursesData, reviewsData } from './data/courses';
 
 export default function App() {
+  const auth = useAdminAuth();
   const [courses, setCourses] = useState(coursesData);
   const [reviews, setReviews] = useState(reviewsData);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -29,6 +31,23 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isRefundOpen, setIsRefundOpen] = useState(false);
+
+  useEffect(() => {
+    if (!auth.loading && !auth.isAdmin) setIsAdminOpen(false);
+  }, [auth.loading, auth.isAdmin]);
+
+  const openAdmin = async () => {
+    try {
+      const access = await auth.refreshAccess();
+      if (access.isAdmin) setIsAdminOpen(true);
+      else setIsAuthOpen(true);
+    } catch (error) { alert(error.message); setIsAuthOpen(true); }
+  };
+  const handleAuthButton = async () => {
+    if (!auth.user) { setIsAuthOpen(true); return; }
+    try { await auth.signOut(); setIsAdminOpen(false); }
+    catch (error) { alert(error.message); }
+  };
 
   // User purchased courses state
   const [purchases, setPurchases] = useState([
@@ -54,13 +73,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-[#f8fafc] flex flex-col font-sans selection:bg-[#6366f1] selection:text-white">
+    <div className="min-h-screen bg-[#0d0720] text-[#f8fafc] flex flex-col font-sans selection:bg-[#6366f1] selection:text-white">
       
       {/* Top Header */}
       <Header
-        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenAuth={handleAuthButton}
+        isSignedIn={Boolean(auth.user)}
         onOpenMyPage={() => setIsMyPageOpen(true)}
-        onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenAdmin={openAdmin}
         onScrollTo={handleScrollTo}
       />
 
@@ -138,7 +158,7 @@ export default function App() {
         />
       )}
 
-      {isAdminOpen && (
+      {isAdminOpen && auth.isAdmin && !auth.loading && (
         <AdminDrawer
           courses={courses}
           setCourses={setCourses}
@@ -151,9 +171,8 @@ export default function App() {
       {isAuthOpen && (
         <AuthModal
           onClose={() => setIsAuthOpen(false)}
-          onLoginSuccess={(user) => {
-            alert(`${user.email}님 환영합니다!`);
-          }}
+          refreshAccess={auth.refreshAccess}
+          onLoginSuccess={() => setIsAdminOpen(true)}
         />
       )}
 

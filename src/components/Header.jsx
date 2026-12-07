@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Sparkles, User, ShieldCheck, ShoppingBag, Settings, Menu, X } from 'lucide-react';
 
-export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScrollTo }) {
+export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScrollTo, isSignedIn = false }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -87,7 +87,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-medium text-xs shadow-md shadow-indigo-500/20 flex items-center space-x-1.5 transition-all active:scale-95"
             >
               <User className="w-3.5 h-3.5" />
-              <span>로그인 / 수강신청</span>
+              <span>{isSignedIn ? '로그아웃' : '로그인 / 수강신청'}</span>
             </button>
           </div>
 
@@ -155,7 +155,7 @@ export default function Header({ onOpenAuth, onOpenMyPage, onOpenAdmin, onScroll
               onClick={() => { onOpenAuth(); setMobileMenuOpen(false); }}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-medium text-xs text-center"
             >
-              로그인 / 회원가입
+              {isSignedIn ? '로그아웃' : '로그인'}
             </button>
           </div>
         </div>

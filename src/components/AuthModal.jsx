@@ -1,16 +1,29 @@
 import React, { useState } from 'react';
-import { X, User, Lock, Mail, ArrowRight } from 'lucide-react';
+import { X, Lock, Mail, ArrowRight } from 'lucide-react';
+import { getSupabaseClient } from '../lib/supabaseClient';
 
-export default function AuthModal({ onClose, onLoginSuccess }) {
-  const [isRegister, setIsRegister] = useState(false);
+export default function AuthModal({ onClose, onLoginSuccess, refreshAccess }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) return alert('이메일과 비밀번호를 입력해주세요.');
-    onLoginSuccess({ email });
-    onClose();
+    if (busy) return;
+    setError('');
+    if (!email.trim() || !password) { setError('이메일과 비밀번호를 입력해주세요.'); return; }
+    setBusy(true);
+    try {
+      const { error: loginError } = await getSupabaseClient().auth.signInWithPassword({ email: email.trim(), password });
+      if (loginError) throw new Error('로그인하지 못했습니다. 이메일과 비밀번호 또는 네트워크 상태를 확인해 주세요.');
+      setPassword('');
+      const access = await refreshAccess();
+      if (!access.isAdmin) { setError('관리자 권한이 없는 계정입니다. 관리자 화면에 접근할 수 없습니다.'); return; }
+      onLoginSuccess(access);
+      onClose();
+    } catch (error) { setError(error.message); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -30,7 +43,7 @@ export default function AuthModal({ onClose, onLoginSuccess }) {
             🔮
           </div>
           <h3 className="text-2xl font-bold text-white">
-            {isRegister ? '회원가입' : '로그인'}
+            관리자 로그인
           </h3>
           <p className="text-xs text-slate-400 font-mono">
             지니튜터클래스 통합 로그인 시스템
@@ -44,6 +57,10 @@ export default function AuthModal({ onClose, onLoginSuccess }) {
               <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
               <input
                 type="email"
+                aria-label="이메일 주소"
+                autoComplete="username"
+                required
+                disabled={busy}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="example@naver.com"
@@ -58,6 +75,10 @@ export default function AuthModal({ onClose, onLoginSuccess }) {
               <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
               <input
                 type="password"
+                aria-label="비밀번호"
+                autoComplete="current-password"
+                required
+                disabled={busy}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -68,22 +89,18 @@ export default function AuthModal({ onClose, onLoginSuccess }) {
 
           <button
             type="submit"
+            disabled={busy}
             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs shadow-md flex items-center justify-center space-x-1"
           >
-            <span>{isRegister ? '가입 완료하기' : '로그인하기'}</span>
+            <span>{busy ? '확인 중...' : '로그인하기'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         <div className="text-center text-xs text-slate-400 font-mono pt-2 border-t border-indigo-500/15">
-          {isRegister ? '이미 계정이 있으신가요?' : '아직 계정이 없으신가요?'}{' '}
-          <button
-            onClick={() => setIsRegister(!isRegister)}
-            className="text-amber-400 hover:underline font-bold"
-          >
-            {isRegister ? '로그인하기' : '회원가입하기'}
-          </button>
+          등록된 관리자 계정으로 로그인해 주세요.
         </div>
+        {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
 
       </div>
     </div>
