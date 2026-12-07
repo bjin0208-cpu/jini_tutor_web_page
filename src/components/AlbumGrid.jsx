@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Star, Play, ShoppingCart, Sparkles, CheckCircle2, Ticket } from 'lucide-react';
 import { categories } from '../data/courses';
 
-export default function AlbumGrid({ courses, selectedCategory, onSelectCategory, onOpenSample, onOpenPayment }) {
+export default function AlbumGrid({ courses, selectedCategory, onSelectCategory, onOpenSample, onOpenPayment, showStats = true }) {
   const filteredCourses = selectedCategory === 'all'
     ? courses
     : courses.filter(c => c.category === selectedCategory);
@@ -88,13 +88,13 @@ export default function AlbumGrid({ courses, selectedCategory, onSelectCategory,
 
               {/* Card Body */}
               <div className="p-6 space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
+                {showStats && <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
                   <span className="text-amber-400 font-bold flex items-center">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
                     {course.rating} ({course.reviewsCount})
                   </span>
                   <span>수강생 {course.studentsCount}명</span>
-                </div>
+                </div>}
 
                 <h3 className="text-lg font-bold text-white group-hover:text-indigo-300 transition-colors line-clamp-2 leading-snug">
                   {course.title}

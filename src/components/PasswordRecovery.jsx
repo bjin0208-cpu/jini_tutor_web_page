@@ -58,7 +58,7 @@ export default function PasswordRecovery({ onFinish }) {
     } catch (err) { setError(err.message); setStatus('ready'); }
   }
 
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+  return <div className="jt-readable-dark fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
     <div className="w-full max-w-md glass-card rounded-3xl border border-indigo-500/40 p-6 sm:p-8 space-y-5 text-white">
       <div className="text-center space-y-2"><div className="text-3xl">🔮</div><h2 className="text-2xl font-bold">비밀번호 재설정</h2></div>
       {status === 'checking' && <p className="text-sm text-slate-300">복구 링크를 확인하고 있습니다.</p>}

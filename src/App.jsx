@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import useAdminAuth from './hooks/useAdminAuth';
 import Header from './components/Header';
 import PasswordRecovery from './components/PasswordRecovery';
+import JTWith from './components/JTWith';
+import TextSizeControl from './components/TextSizeControl';
 import Hero from './components/Hero';
 import InstructorSection from './components/InstructorSection';
 import AlbumGrid from './components/AlbumGrid';
@@ -28,8 +30,8 @@ function isRecoveryLanding() {
 
 export default function App() {
   const [recovering, setRecovering] = useState(isRecoveryLanding);
-  if (recovering) return <PasswordRecovery onFinish={() => { window.history.replaceState(null, '', '/'); setRecovering(false); }} />;
-  return <Homepage />;
+  if (recovering) return <><TextSizeControl /><PasswordRecovery onFinish={() => { window.history.replaceState(null, '', '/'); setRecovering(false); }} /></>;
+  return <><TextSizeControl /><Homepage /></>;
 }
 
 function Homepage() {
@@ -84,9 +86,13 @@ function Homepage() {
     setIsMyPageOpen(true);
   };
 
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  if (path !== '/class') return <><JTWith path={path} onAccount={() => setIsMyPageOpen(true)} onAdmin={openAdmin}/>{isMyPageOpen && <MyPageModal purchases={purchases} onClose={() => setIsMyPageOpen(false)} onRenewPass={() => { setIsMyPageOpen(false); setPaymentItem({ title: '지니튜터클래스 1개월 무제한 전 과목 자유 이용권 갱신', discountPrice: 49000 }); }} />}{paymentItem && <PaymentModal item={paymentItem} onClose={() => setPaymentItem(null)} onSuccessPayment={handleSuccessPayment} />}{isAdminOpen && auth.isAdmin && !auth.loading && <AdminDrawer courses={courses} setCourses={setCourses} reviews={reviews} setReviews={setReviews} onClose={() => setIsAdminOpen(false)} />}{isAuthOpen && <AuthModal onClose={() => setIsAuthOpen(false)} refreshAccess={auth.refreshAccess} onLoginSuccess={() => setIsAdminOpen(true)} />}</>;
+
   return (
-    <div className="min-h-screen bg-[#0d0720] text-[#f8fafc] flex flex-col font-sans selection:bg-[#6366f1] selection:text-white">
+    <div className="jt-legacy min-h-screen bg-[#0d0720] text-[#f8fafc] flex flex-col font-sans selection:bg-[#6366f1] selection:text-white">
       
+      <div className="jt-legacy-notice"><a href="/">← JT WITH 홈</a><span>클래스 소개 화면 · 일부 예시 정보가 포함되어 있습니다.</span></div>
       {/* Top Header */}
       <Header
         onOpenAuth={handleAuthButton}
@@ -109,11 +115,12 @@ function Homepage() {
         />
 
         {/* Instructor Verification & Credentials Section */}
-        <InstructorSection />
+        <section id="instructor" className="jt-class-intro"><p>ABOUT JINI TUTOR</p><h2>지니튜터와 함께하는 배움</h2><span>AI, 디자인, 정리와 창작을 함께 살펴보는 공간입니다.</span><a href="/about">JT 소개 자세히 보기 →</a></section>
 
         {/* Naver Blog Album Grid Category Class Section */}
         <AlbumGrid
           courses={courses}
+          showStats={false}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onOpenSample={(course) => setSampleCourse(course)}
@@ -127,7 +134,7 @@ function Homepage() {
         />
 
         {/* Infinite Marquee Student Reviews */}
-        <MarqueeReviews reviews={reviews} setReviews={setReviews} />
+        {/* 기존 후기 기능은 보존하며 원본 후기의 사실 확인 전 노출하지 않습니다. */}
 
         {/* FAQ Accordion */}
         <FaqSection />

@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔮</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>지니튜터클래스 | AI·캔바·정리력·수공예 마스터 플랫폼</title>
+    <title>JT WITH</title>
+    <!-- Commercially usable web fonts; fallbacks apply if the CDN is unavailable. -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@700;800&amp;family=Noto+Serif+KR:wght@700;800&amp;display=swap">
     <!-- Google Fonts: Inter & Chakra Petch -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,6 +15,15 @@
   </head>
   <body class="bg-[#090d16] text-[#f8fafc] font-sans antialiased overflow-x-hidden selection:bg-[#6366f1] selection:text-white">
     <div id="root"></div>
+    <script>
+      try {
+        const size = localStorage.getItem('jt-with-text-size');
+        if (['100', '115', '130'].includes(size)) document.documentElement.style.fontSize = (16 * Number(size) / 100) + 'px';
+        const storedFont = localStorage.getItem('jt-with-font');
+        const font = ({ 'nanum-myeongjo': 'noto-serif-kr', 'nanum-square-round': 'nanum-gothic' })[storedFont] || storedFont;
+        if (['pretendard', 'noto-serif-kr', 'nanum-gothic'].includes(font)) document.documentElement.dataset.jtFont = font;
+      } catch (_) { /* Default size when local storage is unavailable. */ }
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

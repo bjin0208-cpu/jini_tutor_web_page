@@ -3,7 +3,7 @@ import { X, ShieldCheck, FileText, Lock, RefreshCw } from 'lucide-react';
 
 export default function RefundPolicyModal({ onClose }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="jt-readable-dark fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-2xl glass-card rounded-3xl border border-indigo-500/40 p-6 sm:p-8 overflow-hidden shadow-2xl space-y-6 max-h-[85vh] overflow-y-auto">
         
         {/* Close Button */}

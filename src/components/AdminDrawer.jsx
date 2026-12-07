@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Settings, Plus, Edit, Trash2, ShoppingBag, Layers, Image, Video, Upload, MessageSquare, AlertTriangle, Star, Send, ChevronDown, ChevronUp } from 'lucide-react';
+import HomeVisualPreview from './HomeVisualPreview';
 
 export default function AdminDrawer({ courses, setCourses, reviews, setReviews, onClose }) {
   const [activeTab, setActiveTab] = useState('courses'); // courses, reviews, orders
@@ -120,8 +121,8 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-xl bg-[#090d16] border-l border-indigo-500/30 h-full overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl">
+    <div className="jt-readable-dark fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn">
+      <div className={`w-full ${activeTab === 'home-preview' ? 'max-w-[1600px]' : 'max-w-xl'} bg-[#090d16] border-l border-indigo-500/30 h-full overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl`}>
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-indigo-500/20 pb-4">
@@ -138,6 +139,7 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
 
         {/* Tab Selector */}
         <div className="flex flex-wrap gap-2 border-b border-indigo-500/20 pb-3 font-mono text-xs">
+          <button type="button" onClick={() => setActiveTab('home-preview')} className={`px-3 py-2 rounded-xl ${activeTab === 'home-preview' ? 'bg-indigo-600 text-white' : 'bg-indigo-950/40 text-slate-400'}`}>메인 화면 관리 (시험)</button>
           <button
             onClick={() => setActiveTab('courses')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 ${
@@ -172,6 +174,7 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
           </button>
         </div>
 
+        {activeTab === 'home-preview' && <HomeVisualPreview />}
         {/* Courses CRUD Tab */}
         {activeTab === 'courses' && (
           <div className="space-y-6">

@@ -22,3 +22,4 @@
    - 개발 서버: `npm.cmd run dev` (포트 3000)
    - 빌드 검증: `npm.cmd run build`
    - 원격 DB 공개 읽기 검증: `node supabase/migration/verify-remote.mjs`
+

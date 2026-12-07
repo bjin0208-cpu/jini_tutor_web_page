@@ -215,3 +215,4 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<...>
 - **보안 경계**: 프론트엔드에 `service_role`/Secret 키를 절대 두지 않습니다. 관리자 판정은 항상 `admin_users` 테이블과 DB RLS로 강제합니다.
 - **SQL 안전성**: `supabase/review/001_*`와 `supabase/migration/002_*`는 최초 1회 실행 완료된 파일입니다. 향후 DB 변경은 반드시 새 번호의 마이그레이션 파일(`003_*.sql` 등)로 작성하고 사용자 승인 후 실행합니다.
 - **빌드 검증**: 코드 수정 후에는 `npm.cmd run build`로 빌드 오류 여부를 확인합니다.
+
