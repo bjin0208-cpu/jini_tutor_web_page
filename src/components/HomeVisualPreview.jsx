@@ -57,6 +57,24 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     frameDocument.body.classList.toggle('is-preview-mode', mode === 'preview');
     frameDocument.querySelectorAll('.jt-explore-card,.jt-featured-card').forEach(item => { item.draggable = mode === 'edit'; });
   }, [mode, frameDocument, cards]);
+  useEffect(() => {
+    if (!frameDocument || mode !== 'edit') return;
+    // Block browser navigation even when an editable child is nested inside a
+    // link, including keyboard-generated and middle-button clicks. Do not stop
+    // propagation: the existing editor selection and caret handling still run.
+    const blockNavigation = event => {
+      if (event.target instanceof frameDocument.defaultView.Element && event.target.closest('a[href],area[href]')) event.preventDefault();
+    };
+    const blockSubmit = event => event.preventDefault();
+    frameDocument.addEventListener('click', blockNavigation, true);
+    frameDocument.addEventListener('auxclick', blockNavigation, true);
+    frameDocument.addEventListener('submit', blockSubmit, true);
+    return () => {
+      frameDocument.removeEventListener('click', blockNavigation, true);
+      frameDocument.removeEventListener('auxclick', blockNavigation, true);
+      frameDocument.removeEventListener('submit', blockSubmit, true);
+    };
+  }, [frameDocument, mode]);
   useLayoutEffect(() => {
     if (!frameDocument) return;
     const sync = () => {
@@ -125,7 +143,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
       }
       return;
     }
-    if (target.isContentEditable) { event.stopPropagation(); return; }
+    if (target.isContentEditable) { if (target.closest('a[href],area[href]')) event.preventDefault(); event.stopPropagation(); return; }
     event.preventDefault(); event.stopPropagation();
     const foundCard = target.closest('.jt-explore-card, .jt-featured-card');
     setCard(foundCard || null);
@@ -269,7 +287,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     <p>{mode === 'edit' ? '저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) onDirtyChange(true); }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
-      <iframe ref={frame} title="홈페이지 반응형 미리보기" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
+      <iframe ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
       {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} />, frameDocument.getElementById('preview-root'))}
     </div>
     {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
