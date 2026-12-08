@@ -7,6 +7,7 @@ const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '�
 const sizes = { desktop: 1440, tablet: 768, mobile: 375 };
 const StableJTWith = React.memo(JTWith);
 const noAction = () => {};
+const frameHtml = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="home-visual-preview"><div id="preview-root"></div></body></html>';
 
 function validUrl(value) {
   if (!value) return true;
@@ -14,58 +15,116 @@ function validUrl(value) {
   try { const parsed = new URL(value); return ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname && !parsed.username && !parsed.password; } catch { return false; }
 }
 
-export default function HomeVisualPreview() {
+export default function HomeVisualPreview({ active = true, onDirtyChange = noAction, onExit = noAction }) {
   const [viewport, setViewport] = useState('desktop');
   const [revision, setRevision] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [mode, setMode] = useState('edit');
   const [selected, setSelected] = useState(null);
   const [card, setCard] = useState(null);
   const [linkValue, setLinkValue] = useState('');
   const [linkText, setLinkText] = useState('');
   const [imageSize, setImageSize] = useState(100);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, left: 0, visible: false });
   const [fontSize, setFontSize] = useState('');
   const [color, setColor] = useState('#333333');
   const [cards, setCards] = useState([]);
   const [gapX, setGapX] = useState('');
   const [gapY, setGapY] = useState('');
+  const [applyAllCards, setApplyAllCards] = useState(false);
+  const [hiddenSections, setHiddenSections] = useState([]);
+  const [frameDocument, setFrameDocument] = useState(null);
   const urls = useRef([]);
   const originals = useRef(new WeakMap());
   const picker = useRef(null);
   const preview = useRef(null);
+  const frame = useRef(null);
   const floating = useRef(null);
   const backgroundPending = useRef(false);
   const dragged = useRef(null);
+  const resetting = useRef(false);
 
   useEffect(() => () => { urls.current.forEach(URL.revokeObjectURL); }, []);
+  useEffect(() => {
+    const root = frameDocument?.getElementById('preview-root');
+    if (!root) return;
+    const observer = new MutationObserver(() => { if (!resetting.current) onDirtyChange(true); });
+    observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'src', 'href'] });
+    return () => observer.disconnect();
+  }, [frameDocument, revision, onDirtyChange]);
+  useEffect(() => {
+    if (!frameDocument) return;
+    frameDocument.body.classList.toggle('is-preview-mode', mode === 'preview');
+    frameDocument.querySelectorAll('.jt-explore-card,.jt-featured-card').forEach(item => { item.draggable = mode === 'edit'; });
+  }, [mode, frameDocument, cards]);
+  useLayoutEffect(() => {
+    if (!frameDocument) return;
+    const sync = () => {
+      const head = frameDocument.head;
+      head.querySelectorAll('[data-preview-copied]').forEach(node => node.remove());
+      document.head.querySelectorAll('style,link[rel="stylesheet"]').forEach(node => {
+        const copy = node.cloneNode(true);
+        copy.setAttribute('data-preview-copied', '');
+        if (node.tagName === 'LINK') copy.href = node.href;
+        head.appendChild(copy);
+      });
+      frameDocument.documentElement.style.fontSize = document.documentElement.style.fontSize;
+      frameDocument.documentElement.dataset.jtFont = document.documentElement.dataset.jtFont || 'pretendard';
+    };
+    sync();
+    const headObserver = new MutationObserver(sync);
+    const rootObserver = new MutationObserver(sync);
+    headObserver.observe(document.head, {childList:true, subtree:true, characterData:true});
+    rootObserver.observe(document.documentElement, {attributes:true, attributeFilter:['style','data-jt-font']});
+    return () => { headObserver.disconnect(); rootObserver.disconnect(); };
+  }, [frameDocument]);
   const anchor = selected?.element;
   useLayoutEffect(() => {
-    if (!anchor) return;
+    if (!anchor || !active) return;
     const update = () => {
       if (!anchor.isConnected) return;
-      const rect = anchor.getBoundingClientRect();
+      const inner = anchor.getBoundingClientRect();
+      const outer = frame.current?.getBoundingClientRect();
+      if (!outer) return;
+      const rect = { left: outer.left + inner.left, right: outer.left + inner.right, top: outer.top + inner.top, bottom: outer.top + inner.bottom };
+      const container = preview.current?.getBoundingClientRect();
+      if (!container) return;
+      const clip = {left:Math.max(0,outer.left,container.left),right:Math.min(window.innerWidth,outer.right,container.right),top:Math.max(0,outer.top,container.top),bottom:Math.min(window.innerHeight,outer.bottom,container.bottom)};
+      const visible = rect.bottom > clip.top && rect.top < clip.bottom && rect.right > clip.left && rect.left < clip.right;
       const tool = floating.current?.getBoundingClientRect();
       const w = tool?.width || 320, h = tool?.height || 120;
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
-      const top = rect.top >= h + 12 ? rect.top - h - 8 : Math.min(rect.bottom + 8, window.innerHeight - h - 8);
-      setPosition({ left, top: Math.max(8, top) });
+      const above = rect.top - h - 8;
+      const below = rect.bottom + 8;
+      const top = above >= clip.top + 8 ? above : below + h <= clip.bottom - 8 ? below : Math.max(clip.top + 8, Math.min(below, clip.bottom - h - 8));
+      setPosition({ left, top: Math.max(8, top), visible });
     };
     update();
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
-    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
-  }, [anchor, selected?.kind, viewport, fullscreen]);
+    frameDocument?.defaultView?.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); frameDocument?.defaultView?.removeEventListener('scroll', update, true); };
+  }, [anchor, selected?.kind, viewport, fullscreen, frameDocument, active]);
 
-  function reset() { setSelected(null); setCard(null); setCards([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); }
+  function reset() { resetting.current = true; setSelected(null); setCard(null); setCards([]); setHiddenSections([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {
-    if (!preview.current) return;
-    const items = [...preview.current.querySelectorAll('.jt-explore-grid > .jt-explore-card, .jt-featured-grid > .jt-featured-card')];
+    if (!frameDocument) return;
+    const items = [...frameDocument.querySelectorAll('.jt-explore-grid > .jt-explore-card, .jt-featured-grid > .jt-featured-card')];
     items.forEach(item => { item.draggable = true; });
     setCards(items.map((element, i) => ({ element, name: element.querySelector('h3')?.textContent || `카드 ${i + 1}`, hidden: element.style.display === 'none' })));
   }
-  useEffect(() => { refreshCards(); }, [revision]);
+  useEffect(() => { refreshCards(); }, [revision, frameDocument]);
   function select(event) {
     const target = event.target;
+    if (mode === 'preview') {
+      const link = target.closest('a');
+      if (link) {
+        event.preventDefault(); event.stopPropagation();
+        const href = link.getAttribute('href') || '';
+        if (href && validUrl(href)) window.open(new URL(href, window.location.origin).href, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
     if (target.isContentEditable) { event.stopPropagation(); return; }
     event.preventDefault(); event.stopPropagation();
     const foundCard = target.closest('.jt-explore-card, .jt-featured-card');
@@ -77,7 +136,7 @@ export default function HomeVisualPreview() {
     }
     const placeholder = target.closest('.jt-featured-icon');
     if (placeholder) { setSelected({kind:'placeholder', element:placeholder}); return; }
-    const editable = target.closest('h1,h2,h3,p,.jt-featured-status');
+    const editable = target.closest('h1,h2,h3,p,.jt-featured-status,.jt-footer small');
     if (editable) {
       const computed = getComputedStyle(editable);
       setFontSize(Math.round(parseFloat(computed.fontSize)) || '');
@@ -90,7 +149,10 @@ export default function HomeVisualPreview() {
       setLinkValue(link.getAttribute('href') || '');
       setLinkText(Array.from(link.childNodes).filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim());
       setSelected({ kind: 'link', element: link });
+      return;
     }
+    const section = target.closest('.jt-bottom,.jt-footer,.jt-featured-programs,.jt-section:has(> .jt-explore-grid)');
+    if (section) setSelected({kind:'section',element:section});
   }
   function finish(event) {
     if (event.target.isContentEditable && !floating.current?.contains(event.relatedTarget)) event.target.contentEditable = 'false';
@@ -98,19 +160,19 @@ export default function HomeVisualPreview() {
   function keyDown(event) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || !event.target.isContentEditable) return;
     event.preventDefault();
-    document.execCommand('insertLineBreak');
+    event.target.ownerDocument.execCommand('insertLineBreak');
   }
   function replaceImage(event) {
     const file = event.target.files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file); urls.current.push(url);
     if (backgroundPending.current) {
-      const hero = preview.current?.querySelector('.jt-hero');
+      const hero = frameDocument?.querySelector('.jt-hero');
       if (hero) hero.style.backgroundImage = `url("${url}")`;
       backgroundPending.current = false;
     } else if (selected?.kind === 'image' && anchor?.isConnected) anchor.src = url;
     else if (selected?.kind === 'placeholder' && anchor?.isConnected) {
-      const image = document.createElement('img'); image.src = url; image.alt = ''; image.loading = 'lazy';
+      const image = anchor.ownerDocument.createElement('img'); image.src = url; image.alt = ''; image.loading = 'lazy';
       anchor.replaceChildren(image); originals.current.set(image, {src:url,width:'',maxWidth:'',visibility:''}); setSelected({kind:'image',element:image});
     }
     event.target.value = '';
@@ -118,13 +180,14 @@ export default function HomeVisualPreview() {
   function changeLink() {
     const value = linkValue.trim();
     if (!validUrl(value)) { window.alert('올바른 내부 주소 또는 http/https 주소를 입력하세요.'); return; }
+    if (anchor.getAttribute('href') === '/admin' && value !== '/admin') { window.alert('관리자 접근 경로는 유지해야 합니다.'); return; }
     if (value) anchor.setAttribute('href', value); else anchor.removeAttribute('href');
     const text = Array.from(anchor.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
     if (text) text.textContent = linkText;
     setSelected(null);
   }
   function addCard(selector, cloneSource) {
-    const grid = preview.current?.querySelector(selector);
+    const grid = frameDocument?.querySelector(selector);
     const source = cloneSource || grid?.querySelector(selector === '.jt-explore-grid' ? '.jt-explore-card' : '.jt-featured-card');
     if (!grid || !source) { window.alert('기준 카드가 없어 추가할 수 없습니다.'); return; }
     const copy = source.cloneNode(true);
@@ -165,28 +228,51 @@ export default function HomeVisualPreview() {
     if (direction < 0) card.parentElement.insertBefore(card, sibling); else card.parentElement.insertBefore(sibling, card);
     setSelected(null);
   }
+  function styleCard(property, value) {
+    if (!card) return;
+    const targets = applyAllCards ? card.parentElement.querySelectorAll(card.classList.contains('jt-explore-card') ? '.jt-explore-card' : '.jt-featured-card') : [card];
+    targets.forEach(item => { item.style[property] = value; });
+  }
+  function resetCardStyle() {
+    ['backgroundColor','borderColor','borderWidth','borderRadius','boxShadow'].forEach(property => styleCard(property, ''));
+  }
+  function footerMenu(action) {
+    const link = selected?.kind === 'link' ? anchor : null;
+    const list = link?.closest('.jt-footer-links');
+    if (!list) return;
+    if (action === 'add') { const item=link.cloneNode(true); item.removeAttribute('href'); item.textContent='새 메뉴'; list.insertBefore(item,link.nextSibling); return; }
+    if (link.getAttribute('href') === '/admin' && action === 'delete') { window.alert('관리자 메뉴는 삭제할 수 없습니다.'); return; }
+    if (action === 'delete') { if(window.confirm('이 시험 화면의 메뉴를 삭제할까요?')) {link.remove();setSelected(null);} return; }
+    const sibling=action==='up'?link.previousElementSibling:link.nextElementSibling;
+    if(sibling) { if(action==='up') list.insertBefore(link,sibling); else list.insertBefore(sibling,link); }
+  }
   const format = (property, value) => { if (selected?.kind === 'text') { anchor.style.setProperty(property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`), value, 'important'); anchor.focus(); } };
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
     <div className="home-visual-toolbar">
       {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); }}>{label}</button>)}
+      <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>편집 모드</button>
+      <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) anchor.contentEditable='false'; setSelected(null); setMode('preview'); }}>미리보기 모드</button>
       <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '기존 화면으로' : '전체화면'}</button>
+      <button type="button" onClick={onExit}>편집 종료</button>
       <button type="button" onClick={reset}>편집 취소</button>
       <button type="button" onClick={() => { backgroundPending.current = true; picker.current?.click(); }}>배경 이미지 교체</button>
       <button type="button" onClick={() => addCard('.jt-explore-grid')}>카테고리 추가</button>
       <button type="button" onClick={() => addCard('.jt-featured-grid')}>프로그램 추가</button>
-      <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) preview.current?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = value === '' ? '' : `${value}px`; }); }} /></label>
-      <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) preview.current?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.rowGap = value === '' ? '' : `${value}px`; }); }} /></label>
-      <button type="button" onClick={() => { setGapX(''); setGapY(''); preview.current?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = ''; grid.style.rowGap = ''; }); }}>간격 기본값</button>
+      <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = value === '' ? '' : `${value}px`; }); }} /></label>
+      <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.rowGap = value === '' ? '' : `${value}px`; }); }} /></label>
+      <button type="button" onClick={() => { setGapX(''); setGapY(''); frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = ''; grid.style.rowGap = ''; }); }}>간격 기본값</button>
     </div>
     {cards.some(item => item.hidden) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.hidden).map((item, index) => <button key={index} type="button" onClick={() => setVisibility(item.element, true)}>{item.name} 다시 표시</button>)}</div>}
-    <p>저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.</p>
+    {hiddenSections.length > 0 && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{hiddenSections.map((item,index)=><button key={index} type="button" onClick={()=>{item.style.display='';setHiddenSections(items=>items.filter(value=>value!==item));}}>{item.querySelector('h2')?.textContent || '영역'} 다시 표시</button>)}</div>}
+    <p>{mode === 'edit' ? '저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
-    <div ref={preview} className="home-visual-preview" onClickCapture={select} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={dragStart} onDragOverCapture={event => { if (dragged.current) event.preventDefault(); }} onDropCapture={drop} onDragEndCapture={() => { dragged.current = null; }}>
-      <div key={revision} style={{ width: sizes[viewport], maxWidth: viewport === 'desktop' ? '100%' : undefined, margin: '0 auto' }}><StableJTWith path="/" onAccount={noAction} onAdmin={noAction} /></div>
+    <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) onDirtyChange(true); }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
+      <iframe ref={frame} title="홈페이지 반응형 미리보기" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} />, frameDocument.getElementById('preview-root'))}
     </div>
-    {selected && createPortal(<div ref={floating} className="home-visual-floating" style={{ top: position.top, left: position.left }} role="toolbar" aria-label="선택한 요소 편집 도구">
+    {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'text' && <>
         <strong>문구</strong>
         <label>글꼴 <select defaultValue="" onChange={e => format('fontFamily', e.target.value)}><option value="">기존 글꼴</option><option value="Pretendard, sans-serif">프리텐다드</option><option value="'Noto Serif KR', serif">Noto Serif KR</option><option value="'Nanum Gothic', sans-serif">나눔고딕</option></select></label>
@@ -206,7 +292,13 @@ export default function HomeVisualPreview() {
         <label>주소 <input value={linkValue} onChange={e => setLinkValue(e.target.value)} placeholder="https:// 또는 내부 주소" /></label>
         <button type="button" onClick={() => setLinkValue('')}>링크 해제</button><button type="button" onClick={changeLink}>변경사항 적용</button>
         <button type="button" onClick={() => { const value = linkValue.trim(); if (!value || !validUrl(value)) { window.alert('테스트할 올바른 주소를 입력하세요.'); return; } window.open(value, '_blank', 'noopener,noreferrer'); }}>새 탭에서 연결 테스트</button></>}
+      {selected.kind === 'link' && anchor.closest('.jt-footer-links') && <><button type="button" onClick={() => footerMenu('add')}>메뉴 추가</button><button type="button" onClick={() => footerMenu('up')}>메뉴 앞으로</button><button type="button" onClick={() => footerMenu('down')}>메뉴 뒤로</button><button type="button" onClick={() => footerMenu('delete')}>메뉴 삭제</button></>}
+      {selected.kind === 'section' && <><strong>영역 디자인</strong><label>배경색 <input type="color" defaultValue="#f6f1fb" onChange={e => { anchor.style.background = e.target.value; }} /></label>
+        {anchor.matches('.jt-footer') && <><label>글자색 <input type="color" defaultValue="#333333" onChange={e => { anchor.style.color=e.target.value; anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.setProperty('color',e.target.value,'important')); }} /></label><label>구분선 <input type="color" defaultValue="#c8addb" onChange={e => {anchor.style.borderTop=`1px solid ${e.target.value}`;}} /></label></>}
+        {!anchor.matches('.jt-footer') && <button type="button" onClick={() => {anchor.style.display='none';setHiddenSections(items=>[...items,anchor]);setSelected(null);}}>영역 숨기기</button>}
+        <button type="button" onClick={() => {anchor.style.background='';anchor.style.color='';anchor.style.borderTop='';anchor.style.opacity='';if(anchor.matches('.jt-footer')) anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.removeProperty('color'));}}>영역 기본 디자인</button></>}
       {card && <><button type="button" onClick={() => moveCard(-1)}>카드 앞으로</button><button type="button" onClick={() => moveCard(1)}>카드 뒤로</button><button type="button" onClick={() => setVisibility(card, false)}>카드 숨기기</button><button type="button" onClick={() => addCard(card.closest('.jt-explore-grid') ? '.jt-explore-grid' : '.jt-featured-grid', card)}>카드 복제</button><button type="button" onClick={deleteCard}>카드 삭제</button></>}
+      {card && <><label><input type="checkbox" checked={applyAllCards} onChange={e=>setApplyAllCards(e.target.checked)} /> 같은 종류 전체</label><label>카드 배경 <input type="color" defaultValue="#ffffff" onChange={e=>styleCard('backgroundColor',e.target.value)} /></label><label>테두리 색상 <input type="color" defaultValue="#c8addb" onChange={e=>styleCard('borderColor',e.target.value)} /></label><label>테두리 두께 <input type="number" min="0" max="8" defaultValue="2" onChange={e=>styleCard('borderWidth',`${Math.max(0,Math.min(8,Number(e.target.value)))}px`)} /></label><label>둥글기 <input type="number" min="0" max="60" defaultValue="16" onChange={e=>styleCard('borderRadius',`${Math.max(0,Math.min(60,Number(e.target.value)))}px`)} /></label><label>그림자 <input type="range" min="0" max="40" defaultValue="0" onChange={e=>styleCard('boxShadow',Number(e.target.value)?`0 8px ${e.target.value}px rgba(70,35,100,.2)`:'none')} /></label><button type="button" onClick={resetCardStyle}>카드 기본 디자인</button></>}
       <button type="button" onClick={() => setSelected(null)}>닫기</button>
     </div>, document.body)}
   </section>;

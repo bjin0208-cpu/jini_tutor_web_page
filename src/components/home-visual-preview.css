@@ -6,11 +6,11 @@
 .home-visual-toolbar button[aria-pressed="true"]{background:#8153bf}
 .home-visual-toolbar input:not([type="range"]){color:#222;background:#fff;padding:6px}
 .home-visual-preview{overflow:auto;background:#fff}
-.home-visual-preview :is(h1,h2,h3,p,img,a):hover{outline:2px solid #8a45c6;outline-offset:3px;cursor:pointer}
-.home-visual-preview :is(h1,h2,h3,p,a):hover::after{content:' ✎';color:#7831af;font-size:16px;vertical-align:middle}
-.home-visual-preview img:hover{cursor:pointer}
-.home-visual-preview :is(.jt-category-image,.jt-hero-scene,.jt-featured-icon):has(img:hover){position:relative}
-.home-visual-preview :is(.jt-category-image,.jt-hero-scene,.jt-featured-icon):has(img:hover)::after{content:'✎';position:absolute;right:8px;top:8px;color:#fff;background:#7831af;border-radius:50%;padding:5px 9px;font-size:16px;pointer-events:none}
+.home-visual-preview:not(.is-preview-mode) :is(h1,h2,h3,p,img,a):hover{outline:2px solid #8a45c6;outline-offset:3px;cursor:pointer}
+.home-visual-preview:not(.is-preview-mode) :is(h1,h2,h3,p,a):hover::after{content:' ✎';color:#7831af;font-size:16px;vertical-align:middle}
+.home-visual-preview:not(.is-preview-mode) img:hover{cursor:pointer}
+.home-visual-preview:not(.is-preview-mode) :is(.jt-category-image,.jt-hero-scene,.jt-featured-icon):has(img:hover){position:relative}
+.home-visual-preview:not(.is-preview-mode) :is(.jt-category-image,.jt-hero-scene,.jt-featured-icon):has(img:hover)::after{content:'✎';position:absolute;right:8px;top:8px;color:#fff;background:#7831af;border-radius:50%;padding:5px 9px;font-size:16px;pointer-events:none}
 .home-visual-preview [contenteditable="true"]{outline:3px solid #8a45c6;cursor:text}
 .home-visual-preview [contenteditable="true"] div{font:inherit!important;line-height:inherit!important;color:inherit!important;letter-spacing:inherit!important}
 .home-visual-floating{position:fixed;z-index:10000;display:flex;flex-wrap:wrap;align-items:center;gap:7px;max-width:min(560px,calc(100vw - 16px));max-height:42vh;overflow:auto;padding:10px;border:1px solid #b69cde;border-radius:10px;background:#fff;color:#241b31;box-shadow:0 4px 18px #29153c44;font:500 15px/1.4 sans-serif}

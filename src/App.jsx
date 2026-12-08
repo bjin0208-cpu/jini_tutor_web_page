@@ -86,8 +86,16 @@ function Homepage() {
     setIsMyPageOpen(true);
   };
 
+  // Keep the mounted editor state during revalidation, but hide it until the
+  // server has confirmed admin access again. Failed checks still unmount it.
+  const adminDrawer = isAdminOpen && (auth.isAdmin || auth.loading) ? (
+    <div hidden={auth.loading || !auth.isAdmin}>
+      <AdminDrawer courses={courses} setCourses={setCourses} reviews={reviews} setReviews={setReviews} accessAvailable={auth.isAdmin && !auth.loading} onClose={() => setIsAdminOpen(false)} />
+    </div>
+  ) : null;
+
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  if (path !== '/class') return <><JTWith path={path} onAccount={() => setIsMyPageOpen(true)} onAdmin={openAdmin}/>{isMyPageOpen && <MyPageModal purchases={purchases} onClose={() => setIsMyPageOpen(false)} onRenewPass={() => { setIsMyPageOpen(false); setPaymentItem({ title: '지니튜터클래스 1개월 무제한 전 과목 자유 이용권 갱신', discountPrice: 49000 }); }} />}{paymentItem && <PaymentModal item={paymentItem} onClose={() => setPaymentItem(null)} onSuccessPayment={handleSuccessPayment} />}{isAdminOpen && auth.isAdmin && !auth.loading && <AdminDrawer courses={courses} setCourses={setCourses} reviews={reviews} setReviews={setReviews} onClose={() => setIsAdminOpen(false)} />}{isAuthOpen && <AuthModal onClose={() => setIsAuthOpen(false)} refreshAccess={auth.refreshAccess} onLoginSuccess={() => setIsAdminOpen(true)} />}</>;
+  if (path !== '/class') return <><JTWith path={path} onAccount={() => setIsMyPageOpen(true)} onAdmin={openAdmin}/>{isMyPageOpen && <MyPageModal purchases={purchases} onClose={() => setIsMyPageOpen(false)} onRenewPass={() => { setIsMyPageOpen(false); setPaymentItem({ title: '지니튜터클래스 1개월 무제한 전 과목 자유 이용권 갱신', discountPrice: 49000 }); }} />}{paymentItem && <PaymentModal item={paymentItem} onClose={() => setPaymentItem(null)} onSuccessPayment={handleSuccessPayment} />}{adminDrawer}{isAuthOpen && <AuthModal onClose={() => setIsAuthOpen(false)} refreshAccess={auth.refreshAccess} onLoginSuccess={() => setIsAdminOpen(true)} />}</>;
 
   return (
     <div className="jt-legacy min-h-screen bg-[#0d0720] text-[#f8fafc] flex flex-col font-sans selection:bg-[#6366f1] selection:text-white">
@@ -177,15 +185,7 @@ function Homepage() {
         />
       )}
 
-      {isAdminOpen && auth.isAdmin && !auth.loading && (
-        <AdminDrawer
-          courses={courses}
-          setCourses={setCourses}
-          reviews={reviews}
-          setReviews={setReviews}
-          onClose={() => setIsAdminOpen(false)}
-        />
-      )}
+      {adminDrawer}
 
       {isAuthOpen && (
         <AuthModal
