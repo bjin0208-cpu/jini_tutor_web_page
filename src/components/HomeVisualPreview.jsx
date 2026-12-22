@@ -9,6 +9,7 @@ import { createHomeSharedStore } from '../data/homeShared';
 import { createHomeSectionsStore } from '../data/homeSections';
 import { clearStyleField, patchScopedGroup, patchScopedFlat, hasStyleOverride } from '../data/responsiveStyles';
 import { createEditorHistory } from '../data/editorHistory';
+import { loadLocalDraft, saveLocalDraft, packDraft, unpackDraft } from '../data/localEditorDraft';
 import './home-visual-preview.css';
 
 const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'], ['/account', '로그인 / 마이페이지'], ['/admin', '관리자']];
@@ -90,6 +91,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [fullscreen, setFullscreen] = useState(true);
   useEffect(() => { if (active) setFullscreen(true); }, [active, activationKey]);
   const [previewSize, setPreviewSize] = useState({width: 0, height: 0});
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftStatus, setDraftStatus] = useState('로컬 초안을 확인하는 중입니다.');
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
   const [panelTarget, setPanelTarget] = useState(null);
   const [mode, setMode] = useState('edit');
@@ -115,6 +118,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
 
   const [frameDocument, setFrameDocument] = useState(null);
   const urls = useRef([]);
+  const imageFiles = useRef(new Map());
+  const scheduleDraft = useRef(() => {});
+  const saveDraftNow = useRef(() => {});
+  const composing = useRef(false);
   const originals = useRef(new Map());
   const picker = useRef(null);
   const preview = useRef(null);
@@ -127,7 +134,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [active, fullscreen]);
+  }, [active, fullscreen, draftReady]);
   const frame = useRef(null);
   const floating = useRef(null);
   const backgroundPending = useRef(false);
@@ -142,7 +149,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   useEffect(() => {
     const history=createEditorHistory({hero:heroStore.current,categories:categoryStore.current,programs:programStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current},{onChange:setHistoryStatus,group:()=>historyGroup.current});
     historyRef.current=history;setHistoryStatus(history.status());
-    return ()=>{history.dispose();historyRef.current=null;};
+    return ()=>{historyRef.current?.dispose();historyRef.current=null;};
   }, []);
   const navigateHistory=direction=>{
     historyGroup.current=null;
@@ -168,6 +175,40 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const stores=[heroStore.current,categoryStore.current,programStore.current,brandStore.current,sharedStore.current,sectionsStore.current];
     const unsubscribe=stores.map(store=>store.subscribe(()=>{if(!resetting.current) onDirtyChange(true);}));
     return () => unsubscribe.forEach(stop=>stop());
+  }, [onDirtyChange]);
+  useEffect(() => {
+    const stores={hero:heroStore.current,categories:categoryStore.current,programs:programStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current};
+    let cancelled=false, ready=false, timer=null, chain=Promise.resolve(), revision=0;
+    const write=()=>{
+      if(!ready)return;
+      clearTimeout(timer);timer=null;
+      if(composing.current){schedule();return;}
+      flushPendingText();
+      const current=++revision;
+      let record;
+      try { record=packDraft(Object.fromEntries(Object.entries(stores).map(([key,store])=>[key,store.getSnapshot()])),imageFiles.current); }
+      catch(error) { if(!cancelled)setDraftStatus(`임시 저장 실패: ${error.message}`); return; }
+      if(!cancelled)setDraftStatus('로컬 임시 저장 중…');
+      chain=chain.catch(()=>{}).then(()=>saveLocalDraft(record)).then(()=>{if(!cancelled && current===revision)setDraftStatus('이 기기에 임시 저장됨');}).catch(error=>{if(!cancelled && current===revision)setDraftStatus(`임시 저장 실패: ${error.message || '저장 공간과 브라우저 설정을 확인해 주세요.'}`);});
+    };
+    const schedule=()=>{if(!ready)return;clearTimeout(timer);if(!cancelled)setDraftStatus('변경사항 임시 저장 대기 중…');timer=setTimeout(write,800);};
+    scheduleDraft.current=schedule;saveDraftNow.current=write;
+    const unsub=Object.values(stores).map(store=>store.subscribe(schedule));
+    loadLocalDraft().then(record=>{
+      if(cancelled)return;
+      if(record){
+        const data=unpackDraft(record,imageFiles.current,urls.current);
+        if(Object.keys(stores).some(key=>data[key] == null))throw new Error('저장된 초안 데이터가 불완전합니다.');
+        Object.entries(stores).forEach(([key,store])=>store.restore(data[key]));
+        historyRef.current?.dispose();
+        historyRef.current=createEditorHistory(stores,{onChange:setHistoryStatus,group:()=>historyGroup.current});
+        setHistoryStatus(historyRef.current.status());onDirtyChange(true);
+      }
+      ready=true;setDraftReady(true);setDraftStatus(record?'이 기기의 임시 저장본을 복구했습니다.':'로컬 임시 저장 준비됨');
+    }).catch(error=>{if(!cancelled){setDraftReady(true);setDraftStatus(`임시 저장 사용 불가: ${error.message || '브라우저 저장소를 확인해 주세요.'}`);}});
+    const pagehide=()=>{if(timer || pendingText.current)write();};
+    window.addEventListener('pagehide',pagehide);
+    return ()=>{window.removeEventListener('pagehide',pagehide);if(timer)write();cancelled=true;clearTimeout(timer);unsub.forEach(stop=>stop());scheduleDraft.current=()=>{};saveDraftNow.current=()=>{};};
   }, [onDirtyChange]);
   useEffect(() => {
     if (!frameDocument) return;
@@ -352,6 +393,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const file = event.target.files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file); urls.current.push(url);
+    imageFiles.current.set(url,file);
     if (backgroundPending.current) {
       const hero = frameDocument?.querySelector('.jt-hero');
       if (hero) heroStore.current.update({backgroundImage:url});
@@ -572,8 +614,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const frameScale = previewSize.width ? Math.min(1, previewSize.width / sizes[viewport]) : 1;
   const frameHeight = fullscreen && previewSize.height ? previewSize.height / frameScale : 800;
 
+  if (!draftReady) return <section className="home-visual-editor home-visual-fullscreen"><p role="status">로컬 임시 저장본을 확인하는 중입니다.</p></section>;
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`} onPointerDownCapture={e=>{if(e.target?.type!=='range')historyGroup.current=null;}}>
-    <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
+    <p>로컬 시험 화면입니다. 변경 내용은 이 기기에만 저장되며 공개되지 않습니다.</p>
     <div className="home-visual-toolbar home-visual-management" role="toolbar" aria-label="화면 관리">
       <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>✎ 편집 모드</button>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>◉ 미리보기</button>
@@ -581,7 +624,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       {testFrame && <button type="button" onClick={() => { if(anchor?.isContentEditable) commitText(anchor); flushPendingText(); setSelected(null); setFrameDocument(null); setFrameGeneration(value=>value+1); }}>시험: 프레임 재생성</button>}
       <button type="button" onClick={onExit}>✕ 편집 종료</button>
       <button type="button" className="home-visual-cancel" onClick={reset}>↶ 전체 편집 취소</button>
+      <button type="button" onClick={() => saveDraftNow.current()}>임시 저장</button>
     </div>
+    <p role="status" aria-live="polite">{draftStatus}</p>
     <div className="home-visual-workspace">
     <aside className={`home-visual-sidebar ${panelOpen ? 'is-open' : 'is-closed'}`} aria-label="편집 패널">
       <button className="home-visual-panel-toggle" type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(value=>!value)}>{panelOpen ? '◀ 편집 패널 접기' : '▶ 편집 패널 열기'}</button>
@@ -639,10 +684,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     <div className="home-visual-workspace-main">
     {cards.some(item => item.visible === false) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.visible === false).map(item => <button key={item.id} type="button" onClick={() => (item.kind === 'category' ? categoryStore.current : programStore.current).update(item.id,{visible:true})}>{Array.isArray(item.title || item.name) ? (item.title || item.name).map(run=>run.text || '').join('') : (item.title || item.name)} 다시 표시</button>)}</div>}
     {(brand.visible === false || Object.values(sections).some(item=>item.visible === false)) && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{Object.entries(sections).filter(([,item])=>item.visible === false).map(([id,item])=><button key={id} type="button" onClick={()=>sectionsStore.current.update(id,{visible:true})}>{Array.isArray(item.title)?item.title.map(run=>run.text || '').join(''):item.title} 다시 표시</button>)}{brand.visible === false && <button type="button" onClick={()=>brandStore.current.update({visible:true})}>브랜드 소개 다시 표시</button>}</div>}
-    <p>{mode === 'edit' ? '저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
+    <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
     {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
-    <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
+    <div ref={preview} className="home-visual-preview" onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
