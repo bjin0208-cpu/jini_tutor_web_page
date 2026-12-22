@@ -20,3 +20,9 @@
 .home-visual-floating input[type=number]{width:58px}
 .home-visual-floating input[type=range]{width:85px}
 .home-visual-floating input:not([type]){width:min(210px,50vw)}
+
+/* Keep every toolbar control readable without hover. */
+.home-visual-toolbar select,.home-visual-toolbar option{color:#241b31;background:#fff}
+.home-visual-toolbar select{border:1px solid #b8a3cf;border-radius:5px;padding:6px}
+.home-visual-toolbar label{color:#fff}
+.home-visual-floating small{color:#241b31;line-height:1.4}
