@@ -221,7 +221,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     }
     const placeholder = target.closest('.jt-featured-icon');
     if (placeholder) { setSelected({kind:'placeholder', element:placeholder}); return; }
-    const editable = target.closest('h1,h2,h3,p,.jt-featured-status,.jt-footer small,.jt-card-body > span,.jt-card-top > span');
+    const editableContainer = target.closest('h1,h2,h3,p,.jt-featured-status,.jt-footer small,.jt-card-body > span,.jt-card-top > span');
+    const editable = editableContainer?.querySelector('[data-shared-text]') || editableContainer;
     if (editable) {
       const computed = getComputedStyle(editable);
       setFontSize(Math.round(parseFloat(computed.fontSize)) || '');
@@ -236,11 +237,12 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     }
     if (link) {
       if (!link.matches('.jt-logo,.jt-footer-logo,.jt-primary,.jt-secondary,.jt-featured-link,.jt-text-link')) {
+        const label = link.querySelector('[data-shared-label]') || link;
         const computed = getComputedStyle(link);
         setFontSize(Math.round(parseFloat(computed.fontSize)) || '');
-        link.contentEditable = 'true';
-        setSelected({kind:'text', element:link});
-        link.focus();
+        label.contentEditable = 'true';
+        setSelected({kind:'text', element:label});
+        label.focus();
         return;
       }
       setLinkValue(link.getAttribute('href') || '');
@@ -252,6 +254,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     if (section) setSelected({kind:'section',element:section});
   }
   function describeText(element) {
+    element=element.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-field],[data-shared-link]') || element;
     const field=element.dataset.heroField;
     if (field === 'title' || field === 'description' || field === 'overline') return {scope:'hero',field};
     const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
@@ -465,8 +468,9 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   };
   const clearSelectedDeviceStyle=()=>{
     if(styleScope==='common' || !anchor)return;
-    const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId;
-    const programId=anchor.closest('[data-program-id]')?.dataset.programId;
+    const element=anchor.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || anchor;
+    const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
+    const programId=element.closest('[data-program-id]')?.dataset.programId;
     if(card?.dataset.categoryId || (categoryId && selected.kind==='card')) {
       const id=card?.dataset.categoryId || categoryId,item=categoryStore.current.getSnapshot().find(x=>x.id===id);
       categoryStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[styleScope]:{}}});return;
@@ -475,20 +479,21 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
       const id=card?.dataset.programId || programId,item=programStore.current.getSnapshot().find(x=>x.id===id);
       programStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[styleScope]:{}}});return;
     }
-    if(categoryId){const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);const field=anchor.dataset.categoryField || (anchor.matches('img')?'image':null);if(field)categoryStore.current.update(categoryId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
-    if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=anchor.dataset.programField || (anchor.matches('img')?'image':anchor.matches('.jt-featured-link')?'link':null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
-    const heroField=anchor.dataset.heroField || (anchor.matches('.jt-hero-feature-image')?'image':anchor.dataset.heroButton?'button-'+anchor.dataset.heroButton:null);
+    if(categoryId){const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);const field=element.dataset.categoryField || (element.matches('img')?'image':null);if(field)categoryStore.current.update(categoryId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
+    if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=element.dataset.programField || (element.matches('img')?'image':element.matches('.jt-featured-link')?'link':null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
+    const heroField=element.dataset.heroField || (element.matches('.jt-hero-feature-image')?'image':element.dataset.heroButton?'button-'+element.dataset.heroButton:null);
     if(heroField){heroStore.current.update(clearDeviceGroup(heroStore.current.getSnapshot(),'deviceStyles',heroField));return;}
-    const brandField=anchor.dataset.brandField || (anchor.dataset.brandStyle==='button'?'button':null);
+    const brandField=element.dataset.brandField || (element.dataset.brandStyle==='button'?'button':null);
     if(brandField){brandStore.current.update(clearDeviceGroup(brandStore.current.getSnapshot(),'deviceStyles',brandField));return;}
-    if(anchor.dataset.brandId){const item=brandStore.current.getSnapshot();brandStore.current.update({deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
-    const sectionId=anchor.closest('[data-section-id]')?.dataset.sectionId;
-    if(sectionId){const item=sectionsStore.current.getSnapshot()[sectionId],field=anchor.dataset.sectionField;if(field)sectionsStore.current.update(sectionId,clearDeviceGroup(item,'deviceStyles',field));else sectionsStore.current.update(sectionId,{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
-    if(anchor.dataset.sharedSection==='footer'){const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}},deviceTheme:{...item.deviceTheme,[styleScope]:{}}});return;}
-    if(anchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(clearDeviceGroup(sharedStore.current.getSnapshot(),'deviceFieldStyles',anchor.dataset.sharedStyle));
+    if(element.dataset.brandId){const item=brandStore.current.getSnapshot();brandStore.current.update({deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
+    const sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
+    if(sectionId){const item=sectionsStore.current.getSnapshot()[sectionId],field=element.dataset.sectionField;if(field)sectionsStore.current.update(sectionId,clearDeviceGroup(item,'deviceStyles',field));else sectionsStore.current.update(sectionId,{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
+    if(element.dataset.sharedSection==='footer'){const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}},deviceTheme:{...item.deviceTheme,[styleScope]:{}}});return;}
+    if(element.dataset.sharedStyle) sharedStore.current.updateStylePatch(clearDeviceGroup(sharedStore.current.getSnapshot(),'deviceFieldStyles',element.dataset.sharedStyle));
   };
-  const canResetDeviceStyle=!!anchor && (selected.kind==='card' || !!anchor.dataset.heroField || !!anchor.dataset.heroButton || anchor.matches('.jt-hero-feature-image') || !!anchor.dataset.categoryField || !!anchor.dataset.programField || !!anchor.closest('[data-category-id], [data-program-id]') || !!anchor.dataset.brandField || !!anchor.dataset.brandId || !!anchor.dataset.brandStyle || !!anchor.dataset.sectionField || !!anchor.dataset.sectionId || !!anchor.dataset.sharedStyle || anchor.dataset.sharedSection==='footer');
-  const format = (property, value) => { if (selected?.kind === 'text') { const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = anchor.dataset.heroField; const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=anchor.dataset.categoryField; const programId=anchor.closest('[data-program-id]')?.dataset.programId; const programField=anchor.dataset.programField; const sectionId=anchor.closest('[data-section-id]')?.dataset.sectionId; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,scopedGroupPatch(item,categoryField,{[cssProperty]:value},'fieldStyles','deviceFieldStyles'));} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(anchor.dataset.brandField) setBrandStyle(anchor.dataset.brandField,{[cssProperty]:value}); else if(sectionId && anchor.dataset.sectionField) {const item=sectionsStore.current.getSnapshot()[sectionId];sectionsStore.current.update(sectionId,scopedGroupPatch(item,anchor.dataset.sectionField,{[cssProperty]:value},'styles','deviceStyles'));} else if(anchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(scopedGroupPatch(sharedStore.current.getSnapshot(),anchor.dataset.sharedStyle,{[cssProperty]:value},'fieldStyles','deviceFieldStyles')); anchor.focus(); } };
+  const modeledAnchor=anchor?.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || anchor;
+  const canResetDeviceStyle=!!modeledAnchor && (selected.kind==='card' || !!modeledAnchor.dataset.heroField || !!modeledAnchor.dataset.heroButton || modeledAnchor.matches('.jt-hero-feature-image') || !!modeledAnchor.dataset.categoryField || !!modeledAnchor.dataset.programField || !!modeledAnchor.closest('[data-category-id], [data-program-id]') || !!modeledAnchor.dataset.brandField || !!modeledAnchor.dataset.brandId || !!modeledAnchor.dataset.brandStyle || !!modeledAnchor.dataset.sectionField || !!modeledAnchor.dataset.sectionId || !!modeledAnchor.dataset.sharedStyle || modeledAnchor.dataset.sharedSection==='footer');
+  const format = (property, value) => { if (selected?.kind === 'text') { const editAnchor=anchor; const targetAnchor=editAnchor.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || editAnchor; const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = targetAnchor.dataset.heroField; const categoryId=targetAnchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=targetAnchor.dataset.categoryField; const programId=targetAnchor.closest('[data-program-id]')?.dataset.programId; const programField=targetAnchor.dataset.programField; const sectionId=targetAnchor.closest('[data-section-id]')?.dataset.sectionId; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,scopedGroupPatch(item,categoryField,{[cssProperty]:value},'fieldStyles','deviceFieldStyles'));} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(targetAnchor.dataset.brandField) setBrandStyle(targetAnchor.dataset.brandField,{[cssProperty]:value}); else if(sectionId && targetAnchor.dataset.sectionField) {const item=sectionsStore.current.getSnapshot()[sectionId];sectionsStore.current.update(sectionId,scopedGroupPatch(item,targetAnchor.dataset.sectionField,{[cssProperty]:value},'styles','deviceStyles'));} else if(targetAnchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(scopedGroupPatch(sharedStore.current.getSnapshot(),targetAnchor.dataset.sharedStyle,{[cssProperty]:value},'fieldStyles','deviceFieldStyles')); editAnchor.focus(); } };
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>

@@ -6,6 +6,7 @@ import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
 import { resolveStyleGroups, resolvedFieldStyles } from '../src/data/responsiveStyles.js';
+import { richTextHtml } from '../src/data/richText.js';
 
 test('category copies have distinct IDs and independent data through hide, move and removal',()=>{
   const store=createHomeCategoryStore(),original=store.getSnapshot()[0].id;
@@ -82,4 +83,10 @@ test('independent drafts preserve card identity, visibility and ordering without
     assert.equal(resolvedFieldStyles(draft.getSnapshot().find(entry=>entry.id===first).cardStyle,draft.getSnapshot().find(entry=>entry.id===first).deviceCardStyles,'mobile').borderWidth,'3px');
     assert.deepEqual(other.getSnapshot(),defaults);
   }
+});
+
+
+test('editable text preserves emphasis and line breaks while escaping input',()=>{
+  assert.equal(richTextHtml([{text:'안녕 <script>'},{break:true},{text:'함께 & 계속',emphasis:true}]),'안녕 &lt;script&gt;<br><em>함께 &amp; 계속</em>');
+  assert.equal(richTextHtml('"quoted"'), '&quot;quoted&quot;');
 });

@@ -8,6 +8,7 @@ import { defaultHomeBrand } from '../data/homeBrand';
 import { defaultHomeShared } from '../data/homeShared';
 import { usePreviewDevice, resolvedFieldStyles, resolveStyleGroups } from '../data/responsiveStyles';
 import { defaultHomeSections } from '../data/homeSections';
+import { richTextHtml } from '../data/richText';
 
 const statusLabels = { development: '개발 중', beta: '베타 테스트', upcoming: '출시 예정', released: '정식 출시' };
 const programs = [
@@ -21,7 +22,7 @@ const programIds = Object.fromEntries(defaultHomePrograms.map(program => [progra
 function IconArt({Icon,tone='lilac',large=false}) { return <div className={`jt-art ${tone} ${large?'large':''}`} aria-hidden="true"><div className="jt-art-orbit"/><div className="jt-art-tile"><Icon strokeWidth={1.45}/></div><span className="jt-art-dot"/></div>; }
 const getDefaultShared=()=>defaultHomeShared;
 function useShared(store){return useSyncExternalStore(store?.subscribe || noHeroSubscription,store?.getSnapshot || getDefaultShared,getDefaultShared);}
-function SharedText({value}){return Array.isArray(value)?<HeroText runs={value}/>:value;}
+function html(value){return {__html:richTextHtml(value)};}
 function useSharedStyles(root,styles){
   const previous=useRef({});
   useLayoutEffect(()=>{
@@ -39,7 +40,7 @@ function SiteHeader({path,sharedStore}) {
   const styles=useMemo(()=>resolveStyleGroups(shared.fieldStyles,shared.deviceFieldStyles,device),[shared.fieldStyles,shared.deviceFieldStyles,device]);
   useSharedStyles(root,styles);
   const shortcuts=shared.header.shortcuts || defaultHomeShared.header.shortcuts;
-  return <header ref={root} className="jt-header"><div className="jt-header-inner"><a className="jt-logo" data-shared-link="header-brand" href={shared.header.href || undefined}><span className="jt-logo-mark">jt<span>·</span></span><span>{shared.header.brand}<small>CREATE YOUR EVERYDAY</small></span></a><nav className={`jt-nav ${menu?'open':''}`} aria-label="주 메뉴">{shared.header.nav.map(({id,href,label})=><a key={id} data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined} aria-current={path===href?'page':undefined}><SharedText value={label}/></a>)}{shortcuts.map(({id,href,label})=><a key={id} className="jt-mobile-link" data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined}><SharedText value={label}/></a>)}</nav><div className="jt-header-actions">{shortcuts.map(({id,href,label})=><a key={id} data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined}>{id==='account'&&<><UserRound size={16}/>{' '}</>}<SharedText value={label}/></a>)}</div><button className="jt-menu-button" onClick={()=>setMenu(!menu)} aria-label={menu?'메뉴 닫기':'메뉴 열기'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></div></header>;
+  return <header ref={root} className="jt-header"><div className="jt-header-inner"><a className="jt-logo" data-shared-link="header-brand" href={shared.header.href || undefined}><span className="jt-logo-mark">jt<span>·</span></span><span>{shared.header.brand}<small>CREATE YOUR EVERYDAY</small></span></a><nav className={`jt-nav ${menu?'open':''}`} aria-label="주 메뉴">{shared.header.nav.map(({id,href,label})=><a key={id} data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined} aria-current={path===href?'page':undefined}><span data-shared-label dangerouslySetInnerHTML={html(label)}/></a>)}{shortcuts.map(({id,href,label})=><a key={id} className="jt-mobile-link" data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined}><span data-shared-label dangerouslySetInnerHTML={html(label)}/></a>)}</nav><div className="jt-header-actions">{shortcuts.map(({id,href,label})=><a key={id} data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined}>{id==='account'&&<><UserRound size={16}/>{' '}</>}<span data-shared-label dangerouslySetInnerHTML={html(label)}/></a>)}</div><button className="jt-menu-button" onClick={()=>setMenu(!menu)} aria-label={menu?'메뉴 닫기':'메뉴 열기'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></div></header>;
 }
 function Footer({sharedStore}){
   const shared=useShared(sharedStore),footer=shared.footer,root=useRef(null);
@@ -50,19 +51,16 @@ function Footer({sharedStore}){
   useSharedStyles(root,styles);
   useLayoutEffect(()=>{
     for(const element of root.current?.querySelectorAll('a,p,small,span') || []){
-      if(theme.textColor) element.style.setProperty('color',styles?.[element.dataset.sharedStyle]?.color || theme.textColor,'important');
-      else if(!styles?.[element.dataset.sharedStyle]?.color) element.style.removeProperty('color');
+      if(theme.textColor) element.style.setProperty('color',styles?.[element.closest('[data-shared-style]')?.dataset.sharedStyle]?.color || theme.textColor,'important');
+      else if(!styles?.[element.closest('[data-shared-style]')?.dataset.sharedStyle]?.color) element.style.removeProperty('color');
     }
   },[theme.textColor,styles,footer.links]);
-  return <footer ref={root} className="jt-footer" data-shared-section="footer" style={{...sectionStyle,...(theme.lineColor?{borderTop:`1px solid ${theme.lineColor}`}:{})}}><div><a href={footer.href || undefined} data-shared-link="footer-brand" className="jt-footer-logo">{footer.brand}<span>.</span></a><p data-shared-field="footer-description" data-shared-style="footer-description"><SharedText value={footer.description}/></p></div><div className="jt-footer-links">{footer.links.map(link=><a key={link.id} data-shared-link={`footer-${link.id}`} data-shared-style={`footer-${link.id}`} href={link.href || undefined}><SharedText value={link.label}/></a>)}</div><small data-shared-field="footer-copyright" data-shared-style="footer-copyright"><SharedText value={footer.copyright}/></small></footer>;
+  return <footer ref={root} className="jt-footer" data-shared-section="footer" style={{...sectionStyle,...(theme.lineColor?{borderTop:`1px solid ${theme.lineColor}`}:{})}}><div><a href={footer.href || undefined} data-shared-link="footer-brand" className="jt-footer-logo">{footer.brand}<span>.</span></a><p data-shared-field="footer-description" data-shared-style="footer-description"><span data-shared-text dangerouslySetInnerHTML={html(footer.description)}/></p></div><div className="jt-footer-links">{footer.links.map(link=><a key={link.id} data-shared-link={`footer-${link.id}`} data-shared-style={`footer-${link.id}`} href={link.href || undefined}><span data-shared-label dangerouslySetInnerHTML={html(link.label)}/></a>)}</div><small data-shared-field="footer-copyright" data-shared-style="footer-copyright"><span data-shared-text dangerouslySetInnerHTML={html(footer.copyright)}/></small></footer>;
 }
-function SectionHeading({eyebrow,title,desc,href}){return <div className="jt-section-heading"><div><span className="jt-eyebrow">{eyebrow}</span><h2 data-section-field="title" data-section-style="title"><SharedText value={title}/></h2><p data-section-field="description" data-section-style="description"><SharedText value={desc}/></p></div>{href&&<a className="jt-text-link" href={href}>전체 보기 <ArrowRight size={16}/></a>}</div>}
+function SectionHeading({eyebrow,title,desc,href}){return <div className="jt-section-heading"><div><span className="jt-eyebrow">{eyebrow}</span><h2 data-section-field="title" data-section-style="title"><span data-shared-text dangerouslySetInnerHTML={html(title)}/></h2><p data-section-field="description" data-section-style="description"><span data-shared-text dangerouslySetInnerHTML={html(desc)}/></p></div>{href&&<a className="jt-text-link" href={href}>전체 보기 <ArrowRight size={16}/></a>}</div>}
 
 const noHeroSubscription = () => () => {};
 const getDefaultHero = () => defaultHomeHero;
-function HeroText({ runs }) {
-  return runs.map((run, index) => run.break ? <br key={index}/> : run.emphasis ? <em key={index}>{run.text}</em> : <React.Fragment key={index}>{run.text}</React.Fragment>);
-}
 function HomeHero({ heroStore }) {
   const hero = useSyncExternalStore(heroStore?.subscribe || noHeroSubscription, heroStore?.getSnapshot || getDefaultHero, getDefaultHero);
   const root = useRef(null);
@@ -78,7 +76,7 @@ function HomeHero({ heroStore }) {
     }
     previousStyles.current = styles;
   }, [styles]);
-  return <section ref={root} className="jt-hero" style={hero.backgroundImage ? {backgroundImage: `url("${hero.backgroundImage}")`} : undefined}><div className="jt-hero-copy"><div className="jt-pill"><span/> A LITTLE MORE POSSIBLE</div><p className="jt-overline" data-hero-field="overline" data-hero-style="overline"><HeroText runs={hero.overline || defaultHomeHero.overline}/></p><h1 data-hero-field="title" data-hero-style="title"><HeroText runs={hero.title}/></h1><p className="jt-hero-desc" data-hero-field="description" data-hero-style="description"><HeroText runs={hero.description}/></p><div className="jt-hero-buttons"><a href={hero.buttons.primary.href || undefined} data-hero-button="primary" data-hero-style="button-primary" className="jt-primary">{hero.buttons.primary.label} <ArrowRight size={17}/></a><a href={hero.buttons.secondary.href || undefined} data-hero-button="secondary" data-hero-style="button-secondary" className="jt-secondary">{hero.buttons.secondary.label} <ArrowUpRight size={16}/></a></div><div className="jt-hero-note"><span>✦</span> 좋은 아이디어는 일상을 조금 더 특별하게 만듭니다.</div></div><div className="jt-hero-scene"><img data-hero-style="image" className="jt-hero-feature-image" src={hero.image.src} alt={hero.image.alt} /></div><div className="jt-hero-index">01 / 04 <span/></div></section>;
+  return <section ref={root} className="jt-hero" style={hero.backgroundImage ? {backgroundImage: `url("${hero.backgroundImage}")`} : undefined}><div className="jt-hero-copy"><div className="jt-pill"><span/> A LITTLE MORE POSSIBLE</div><p className="jt-overline" data-hero-field="overline" data-hero-style="overline"><span data-shared-text dangerouslySetInnerHTML={html(hero.overline || defaultHomeHero.overline)}/></p><h1 data-hero-field="title" data-hero-style="title"><span data-shared-text dangerouslySetInnerHTML={html(hero.title)}/></h1><p className="jt-hero-desc" data-hero-field="description" data-hero-style="description"><span data-shared-text dangerouslySetInnerHTML={html(hero.description)}/></p><div className="jt-hero-buttons"><a href={hero.buttons.primary.href || undefined} data-hero-button="primary" data-hero-style="button-primary" className="jt-primary">{hero.buttons.primary.label} <ArrowRight size={17}/></a><a href={hero.buttons.secondary.href || undefined} data-hero-button="secondary" data-hero-style="button-secondary" className="jt-secondary">{hero.buttons.secondary.label} <ArrowUpRight size={16}/></a></div><div className="jt-hero-note"><span>✦</span> 좋은 아이디어는 일상을 조금 더 특별하게 만듭니다.</div></div><div className="jt-hero-scene"><img data-hero-style="image" className="jt-hero-feature-image" src={hero.image.src} alt={hero.image.alt} /></div><div className="jt-hero-index">01 / 04 <span/></div></section>;
 }
 const getDefaultCategories = () => defaultHomeCategories;
 function CategoryCard({item}) {
@@ -96,7 +94,7 @@ function CategoryCard({item}) {
     }
     previous.current=styles;
   },[styles]);
-  const text = value => Array.isArray(value) ? <HeroText runs={value}/> : value;
+  const text = value => <span data-shared-text dangerouslySetInnerHTML={html(value)}/>;
   return <a ref={root} className="jt-explore-card" data-category-id={item.id} href={item.href || undefined} style={{...cardStyle,display:item.visible===false?'none':undefined}}><div className="jt-card-top"><span data-category-field="label" data-category-style="label">{text(item.label)}</span></div><div className="jt-category-image"><img data-category-style="image" src={item.image} alt="" width="1536" height="1024" loading="lazy" decoding="async" /></div><div className="jt-card-body"><span data-category-field="subtitle" data-category-style="subtitle">{text(item.subtitle)}</span><h3 data-category-field="title" data-category-style="title">{text(item.title)}</h3><p data-category-field="desc" data-category-style="desc">{text(item.desc)}</p><div className="jt-card-arrow"><ArrowUpRight size={18}/></div></div></a>;
 }
 const getDefaultSections=()=>defaultHomeSections;
@@ -136,7 +134,7 @@ function ProgramCard({item}) {
     }
     previous.current=styles;
   },[styles,item.iconUrl]);
-  const text=value=>Array.isArray(value)?<HeroText runs={value}/>:value;
+  const text=value=><span data-shared-text dangerouslySetInnerHTML={html(value)}/>;
   const name=Array.isArray(item.name)?item.name.map(run=>run.text || ' ').join(''):item.name;
   return <article ref={root} className="jt-featured-card" data-program-id={item.id} style={{...cardStyle,display:item.visible===false?'none':undefined}}><div className="jt-featured-icon">{item.iconUrl ? <img data-program-style="image" src={item.iconUrl} alt="" loading="lazy" /> : <span>아이콘 준비 중</span>}</div><div className="jt-featured-content"><h3 data-program-field="name" data-program-style="name">{text(item.name)}</h3><p data-program-field="description" data-program-style="description">{text(item.description)}</p><div className="jt-featured-status" data-program-field="statusText" data-program-style="statusText">{text(item.statusText ?? statusLabels[item.status] ?? '상태 확인 중')}</div><a data-program-style="link" href={item.href === '' ? undefined : item.href ?? `/apps#${item.id}`} className="jt-featured-link" aria-label={`${name} 자세히 보기`}>{item.linkLabel ?? '자세히 보기'} <ArrowRight size={18}/></a></div></article>;
 }
@@ -145,7 +143,7 @@ function FeaturedPrograms({programStore,sectionsStore}) {
   const sections=useSyncExternalStore(sectionsStore?.subscribe || noHeroSubscription,sectionsStore?.getSnapshot || getDefaultSections,getDefaultSections),root=useRef(null);
   const sectionStyle=useSectionPresentation(root,sections.programs);
   const device=usePreviewDevice(root),gridStyle=resolvedFieldStyles(sections.programs.gridStyle,sections.programs.deviceGridStyles,device);
-  return <section ref={root} className="jt-section jt-featured-programs" data-section-id="programs" style={sectionStyle} aria-labelledby="jt-program-heading"><div className="jt-featured-heading"><h2 id="jt-program-heading" data-section-field="title" data-section-style="title"><SharedText value={sections.programs.title}/></h2><p data-section-field="description" data-section-style="description"><SharedText value={sections.programs.description}/></p></div><div className="jt-featured-grid" style={gridStyle}>{programs.map(item=><ProgramCard key={item.id} item={item}/>)}</div></section>;
+  return <section ref={root} className="jt-section jt-featured-programs" data-section-id="programs" style={sectionStyle} aria-labelledby="jt-program-heading"><div className="jt-featured-heading"><h2 id="jt-program-heading" data-section-field="title" data-section-style="title"><span data-shared-text dangerouslySetInnerHTML={html(sections.programs.title)}/></h2><p data-section-field="description" data-section-style="description"><span data-shared-text dangerouslySetInnerHTML={html(sections.programs.description)}/></p></div><div className="jt-featured-grid" style={gridStyle}>{programs.map(item=><ProgramCard key={item.id} item={item}/>)}</div></section>;
 }
 const getDefaultBrand=()=>defaultHomeBrand;
 function BrandSection({brandStore}){
@@ -163,7 +161,7 @@ function BrandSection({brandStore}){
     }
     previous.current=styles;
   },[styles]);
-  const text=value=>Array.isArray(value)?<HeroText runs={value}/>:value;
+  const text=value=><span data-shared-text dangerouslySetInnerHTML={html(value)}/>;
   return <section ref={root} className="jt-bottom" data-brand-id="brand" style={{...sectionStyle,display:brand.visible===false?'none':undefined}}><div><span className="jt-eyebrow">A NOTE FROM JT</span><h2 data-brand-field="title" data-brand-style="title">{text(brand.title)}</h2><p data-brand-field="description" data-brand-style="description">{text(brand.description)}</p></div><a href={brand.button.href || undefined} data-brand-style="button" className="jt-secondary">{brand.button.label} <ArrowUpRight size={16}/></a></section>;
 }
 function Home({heroStore,categoryStore,programStore,brandStore,sectionsStore}){return <><HomeHero heroStore={heroStore}/><div className="jt-ticker"><span>LEARN SOMETHING NEW</span><b>✳</b><span>MAKE YOUR OWN WAY</span><b>✳</b><span>CREATE WITH JOY</span><b>✳</b><span>GROW TOGETHER</span></div><Categories categoryStore={categoryStore} sectionsStore={sectionsStore}/><FeaturedPrograms programStore={programStore} sectionsStore={sectionsStore}/><BrandSection brandStore={brandStore}/></>}
