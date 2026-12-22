@@ -45,7 +45,7 @@
 .jt-readable-dark :is(.line-clamp-1,.line-clamp-2,.line-clamp-3,.truncate) { display:block; overflow:visible; text-overflow:clip; white-space:normal; -webkit-line-clamp:unset; }
 .jt-readable-dark .grid-cols-5 { grid-template-columns:minmax(0,1fr); }
 .jt-readable-dark .grid-cols-5 > * { grid-column:span 1; }
-@media(max-width:1350px) {
+@media(max-width:1199.98px) {
  .jt-header-actions { display:none; }
  .jt-menu-button { display:block; border:0; background:none; color:#563273; padding:8px; }
  .jt-nav { display:none; position:absolute; top:100%; left:0; right:0; background:#fff; padding:14px 6% 22px; max-height:calc(100dvh - 70px); overflow-y:auto; box-shadow:0 12px 20px #634b731c; }
@@ -105,7 +105,7 @@
 @media(max-width:760px){.jt-text-size{justify-content:center;padding:.5rem;gap:.35rem}.jt-text-size button{font-size:1rem}.jt-hero h1,.jt-page h1{font-size:clamp(2.25rem,8vw,3.25rem)}.jt-section-heading h2,.jt-feature h2,.jt-bottom h2,.jt-about-grid h2{font-size:2rem}.jt-card-body h3,.jt-program h2{font-size:1.75rem}.jt-hero-desc,.jt-page-intro,.jt-section-heading p,.jt-feature p,.jt-bottom p,.jt-card-body p,.jt-program p,.jt-about-grid p,.jt-empty p{font-size:1.25rem}.jt-text-size button span{display:none}}
 .jt-text-size{position:relative;z-index:110}
 .jt-hero-desc br,.jt-page-intro br,.jt-feature p br{display:initial}
-@media(max-width:1600px){
+@media(max-width:1199.98px){
  .jt-header-actions{display:none}
  .jt-menu-button{display:block;border:0;background:none;color:#563273;padding:8px}
  .jt-nav{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;padding:14px 6% 22px;max-height:calc(100dvh - 70px);overflow-y:auto;box-shadow:0 12px 20px #634b731c}
@@ -189,8 +189,8 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 .jt-explore-card .jt-card-body{display:flex;flex:1;flex-direction:column;min-width:0}
 .jt-explore-card .jt-card-body h3,.jt-explore-card .jt-card-body p{overflow-wrap:anywhere}
 .jt-explore-card .jt-card-arrow{margin-top:auto;padding-top:12px}
-@media(min-width:1600px){.jt-explore-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:760px){.jt-explore-grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1200px){.jt-explore-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:767.98px){.jt-explore-grid{grid-template-columns:minmax(0,1fr)}}
 /* Preserve proportions while balancing the main and category artwork. */
 .jt-hero-feature-image{width:88%}
 .jt-explore-card .jt-category-image{aspect-ratio:1.56;}
@@ -201,7 +201,7 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 .jt-explore-card .jt-category-image{align-items:flex-end}
 .jt-explore-card .jt-category-image img{width:102.6%;max-width:none;flex-shrink:0}
 .jt-explore-card .jt-category-image{min-height:0;flex-shrink:0}
-@media(min-width:761px) and (max-width:1599px){.jt-explore-card .jt-category-image img{transform:translateY(clamp(0px,calc((50vw - 50px) * .042 - 18px),10px))}}
+@media(min-width:768px) and (max-width:1199.98px){.jt-explore-card .jt-category-image img{transform:translateY(clamp(0px,calc((50vw - 50px) * .042 - 18px),10px))}}
 @media(max-width:760px){.jt-explore-card .jt-category-image img{transform:translateY(2px)}}
 /* Featured programs: placeholder slots can later display administrator-provided icons. */
 .jt-featured-programs{padding-top:35px}
