@@ -5,7 +5,7 @@ import { createHomeProgramStore, defaultHomePrograms } from '../src/data/homePro
 import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js';
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
-import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle } from '../src/data/responsiveStyles.js';
+import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle, patchScopedGroup, patchScopedFlat } from '../src/data/responsiveStyles.js';
 import { richTextHtml } from '../src/data/richText.js';
 
 test('category copies have distinct IDs and independent data through hide, move and removal',()=>{
@@ -109,4 +109,17 @@ test('legacy hero scaling is rendered within its column without cropping',()=>{
   assert.equal(normalized.visibility,'visible');
   assert.equal(old.scale,'1.5');
   assert.equal(normalizeHeroImageStyle({...old,'--editor-image-scale':'1.1'})['clip-path'],'none');
+});
+
+
+test('global application clears only matching overrides, device changes leave other devices intact',()=>{
+  const item={styles:{title:{color:'black',fontSize:'20px'}},deviceStyles:{desktop:{title:{color:'red',fontSize:'30px'}},tablet:{title:{color:'blue'}},mobile:{title:{color:'green',fontSize:'25px'}}}};
+  const mobile=patchScopedGroup(item,'title',{color:'orange'},'styles','deviceStyles','mobile');
+  assert.equal(mobile.deviceStyles.desktop.title.color,'red');assert.equal(item.styles.title.color,'black');
+  const all=patchScopedGroup({...item,...mobile},'title',{color:'purple'},'styles','deviceStyles','common');
+  assert.equal(all.styles.title.color,'purple');
+  assert.equal(all.deviceStyles.desktop.title.color,undefined);assert.equal(all.deviceStyles.desktop.title.fontSize,'30px');
+  assert.equal(all.deviceStyles.mobile.title.color,undefined);assert.equal(all.deviceStyles.mobile.title.fontSize,'25px');
+  const flat=patchScopedFlat({cardStyle:{borderWidth:'2px'},deviceCardStyles:{mobile:{borderWidth:'5px',borderRadius:'9px'}}},{borderWidth:'3px'},'cardStyle','deviceCardStyles','common');
+  assert.deepEqual(flat.deviceCardStyles.mobile,{borderRadius:'9px'});
 });

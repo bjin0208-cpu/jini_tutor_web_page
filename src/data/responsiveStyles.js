@@ -44,3 +44,24 @@ export function normalizeHeroImageStyle(style) {
   const bounded = Math.min(1.13, Math.max(0.5, factor));
   return {...style, '--editor-image-scale':String(bounded), width:`${(bounded * 88).toFixed(2)}%`, 'max-width':'100%', scale:'1', 'clip-path':'none'};
 }
+
+// Set selected properties globally or for one device. Global application clears
+// overrides only for those properties, retaining all unrelated settings.
+export function patchScopedGroup(item, field, patch, commonKey, deviceKey, scope) {
+  if (scope !== 'common') return {[deviceKey]:{...item[deviceKey],[scope]:{...item[deviceKey]?.[scope],[field]:{...item[deviceKey]?.[scope]?.[field],...patch}}}};
+  const overrides=Object.fromEntries(Object.entries(item[deviceKey] || {}).map(([device,groups])=>{
+    const group={...groups[field]};
+    for(const key of Object.keys(patch)) delete group[key];
+    return [device,{...groups,[field]:group}];
+  }));
+  return {[commonKey]:{...item[commonKey],[field]:{...item[commonKey]?.[field],...patch}},[deviceKey]:overrides};
+}
+export function patchScopedFlat(item, patch, commonKey, deviceKey, scope) {
+  if (scope !== 'common') return {[deviceKey]:{...item[deviceKey],[scope]:{...item[deviceKey]?.[scope],...patch}}};
+  const overrides=Object.fromEntries(Object.entries(item[deviceKey] || {}).map(([device,styles])=>{
+    const next={...styles};
+    for(const key of Object.keys(patch)) delete next[key];
+    return [device,next];
+  }));
+  return {[commonKey]:{...item[commonKey],...patch},[deviceKey]:overrides};
+}

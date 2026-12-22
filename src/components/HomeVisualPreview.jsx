@@ -7,7 +7,7 @@ import { createHomeProgramStore } from '../data/homePrograms';
 import { createHomeBrandStore } from '../data/homeBrand';
 import { createHomeSharedStore } from '../data/homeShared';
 import { createHomeSectionsStore } from '../data/homeSections';
-import { clearStyleField } from '../data/responsiveStyles';
+import { clearStyleField, patchScopedGroup, patchScopedFlat } from '../data/responsiveStyles';
 import './home-visual-preview.css';
 
 const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'], ['/account', '로그인 / 마이페이지'], ['/admin', '관리자']];
@@ -82,14 +82,15 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const sectionsStore = useRef(null);
   if (!sectionsStore.current) sectionsStore.current = createHomeSectionsStore();
   const [viewport, setViewport] = useState('desktop');
-  const [styleScope, setStyleScope] = useState('common');
+  const [styleScope, setStyleScope] = useState('desktop');
   const [revision, setRevision] = useState(0);
   const [frameGeneration, setFrameGeneration] = useState(0);
   const testFrame = import.meta.env.DEV && new URLSearchParams(window.location.search).has('editorFrameTest');
   const [fullscreen, setFullscreen] = useState(false);
   const [mode, setMode] = useState('edit');
   const [selection, setSelection] = useState(null);
-  const setSelected = value => setSelection(value ? {kind:value.kind, linkOnly:value.linkOnly, selector:elementSelector(value.element)} : null);
+  const [activeStyleKeys, setActiveStyleKeys] = useState(null);
+  const setSelected = value => {setActiveStyleKeys(null);setSelection(value ? {kind:value.kind, linkOnly:value.linkOnly, selector:elementSelector(value.element)} : null);};
   const [linkValue, setLinkValue] = useState('');
   const [linkText, setLinkText] = useState('');
   const [imageSize, setImageSize] = useState(100);
@@ -417,21 +418,15 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
       return;
     }
   }
-  const scopedGroupPatch=(item,field,patch,commonKey,deviceKey)=>{
-    if(styleScope==='common') return {[commonKey]:{...item[commonKey],[field]:{...item[commonKey]?.[field],...patch}}};
-    return {[deviceKey]:{...item[deviceKey],[styleScope]:{...item[deviceKey]?.[styleScope],[field]:{...item[deviceKey]?.[styleScope]?.[field],...patch}}}};
-  };
-  const scopedFlatPatch=(item,patch,commonKey,deviceKey)=>{
-    if(styleScope==='common') return {[commonKey]:{...item[commonKey],...patch}};
-    return {[deviceKey]:{...item[deviceKey],[styleScope]:{...item[deviceKey]?.[styleScope],...patch}}};
-  };
+  const scopedGroupPatch=(item,field,patch,commonKey,deviceKey)=>patchScopedGroup(item,field,patch,commonKey,deviceKey,styleScope);
+  const scopedFlatPatch=(item,patch,commonKey,deviceKey)=>patchScopedFlat(item,patch,commonKey,deviceKey,styleScope);
   const setGridGap=(property,value)=>{
     for(const id of ['categories','programs']){
       const section=sectionsStore.current.getSnapshot()[id];
       const key=styleScope==='common'?'gridStyle':'deviceGridStyles';
       const styles=styleScope==='common'?{...section[key]}:{...section[key]?.[styleScope]};
       if(value==='') delete styles[property]; else styles[property]=`${value}px`;
-      sectionsStore.current.update(id,styleScope==='common'?{[key]:styles}:{[key]:{...section[key],[styleScope]:styles}});
+      if(styleScope==='common'){const devices=Object.fromEntries(Object.entries(section.deviceGridStyles || {}).map(([device,overrides])=>{const next={...overrides};delete next[property];return [device,next];}));sectionsStore.current.update(id,{[key]:styles,deviceGridStyles:devices});} else sectionsStore.current.update(id,{[key]:{...section[key],[styleScope]:styles}});
     }
   };
   const setHeroStyles = (field,patch) => {
@@ -459,28 +454,38 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   };
   const setFooterTheme = patch=>{
     const item=sharedStore.current.getSnapshot().footer;
-    if(styleScope==='common') sharedStore.current.updateSection('footer',patch);
+    if(styleScope==='common') {const deviceTheme=Object.fromEntries(Object.entries(item.deviceTheme || {}).map(([device,theme])=>{const next={...theme};for(const key of Object.keys(patch)) delete next[key];return [device,next];}));sharedStore.current.updateSection('footer',{...patch,deviceTheme});}
     else sharedStore.current.updateSection('footer',{deviceTheme:{...item.deviceTheme,[styleScope]:{...item.deviceTheme?.[styleScope],...patch}}});
   };
   const deviceScope=styleScope==='common' ? viewport : styleScope;
   const clearDeviceGroup=(item,key,field)=>{
-    const buckets={...item[key]}, group={...buckets[deviceScope]};
-    delete group[field];
+    const buckets={...item[key]}, group={...buckets[deviceScope]}, fieldStyles={...group[field]};
+    for(const property of activeStyleKeys || []) delete fieldStyles[property];
+    group[field]=fieldStyles;
     buckets[deviceScope]=group;
     return {[key]:buckets};
   };
+  const clearDeviceFlat=(styles)=>{const result={...styles};for(const property of activeStyleKeys || []) delete result[property];return result;};
+  const identifyStyleControl=(element)=>{
+    const label=element.closest('label')?.textContent?.trim() || '';
+    if(element.type==='checkbox') return;
+    let keys;
+    if(label.startsWith('크기') && selected?.kind==='image') keys=anchor.matches('.jt-hero-feature-image')?['--editor-image-scale','width','max-width','scale','clip-path']:['scale','clip-path'];
+    else {const map={'글꼴':['font-family'],'크기':['font-size'],'굵기':['font-weight'],'색상':['color'],'정렬':['text-align'],'버튼 배경':['background-color'],'버튼 글자색':['color'],'버튼 둥글기':['border-radius'],'카드 배경':['backgroundColor'],'테두리 색상':['borderColor'],'테두리 두께':['borderWidth'],'둥글기':['borderRadius'],'그림자':['boxShadow'],'배경색':['background'],'글자색':['textColor'],'구분선':['lineColor']};keys=map[label];}
+    if(keys) setActiveStyleKeys(keys);
+  };
   const clearSelectedDeviceStyle=()=>{
-    if(!anchor)return;
+    if(!anchor || !activeStyleKeys?.length)return;
     const element=anchor.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || anchor;
     const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
     const programId=element.closest('[data-program-id]')?.dataset.programId;
     if(card?.dataset.categoryId || (categoryId && selected.kind==='card')) {
       const id=card?.dataset.categoryId || categoryId,item=categoryStore.current.getSnapshot().find(x=>x.id===id);
-      categoryStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[deviceScope]:{}}});return;
+      categoryStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[deviceScope]:clearDeviceFlat(item.deviceCardStyles?.[deviceScope])}});return;
     }
     if(card?.dataset.programId || (programId && selected.kind==='card')) {
       const id=card?.dataset.programId || programId,item=programStore.current.getSnapshot().find(x=>x.id===id);
-      programStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[deviceScope]:{}}});return;
+      programStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[deviceScope]:clearDeviceFlat(item.deviceCardStyles?.[deviceScope])}});return;
     }
     if(categoryId){const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);const field=element.dataset.categoryField || (element.matches('img')?'image':null);if(field)categoryStore.current.update(categoryId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
     if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=element.dataset.programField || (element.matches('img')?'image':element.matches('.jt-featured-link')?'link':null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
@@ -488,10 +493,10 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     if(heroField){heroStore.current.update(clearDeviceGroup(heroStore.current.getSnapshot(),'deviceStyles',heroField));return;}
     const brandField=element.dataset.brandField || (element.dataset.brandStyle==='button'?'button':null);
     if(brandField){brandStore.current.update(clearDeviceGroup(brandStore.current.getSnapshot(),'deviceStyles',brandField));return;}
-    if(element.dataset.brandId){const item=brandStore.current.getSnapshot();brandStore.current.update({deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:{}}});return;}
+    if(element.dataset.brandId){const item=brandStore.current.getSnapshot();brandStore.current.update({deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:clearDeviceFlat(item.deviceSectionStyles?.[deviceScope])}});return;}
     const sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
-    if(sectionId){const item=sectionsStore.current.getSnapshot()[sectionId],field=element.dataset.sectionField;if(field)sectionsStore.current.update(sectionId,clearDeviceGroup(item,'deviceStyles',field));else sectionsStore.current.update(sectionId,{deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:{}}});return;}
-    if(element.dataset.sharedSection==='footer'){const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',{deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:{}},deviceTheme:{...item.deviceTheme,[deviceScope]:{}}});return;}
+    if(sectionId){const item=sectionsStore.current.getSnapshot()[sectionId],field=element.dataset.sectionField;if(field)sectionsStore.current.update(sectionId,clearDeviceGroup(item,'deviceStyles',field));else sectionsStore.current.update(sectionId,{deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:clearDeviceFlat(item.deviceSectionStyles?.[deviceScope])}});return;}
+    if(element.dataset.sharedSection==='footer'){const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',{deviceSectionStyles:{...item.deviceSectionStyles,[deviceScope]:clearDeviceFlat(item.deviceSectionStyles?.[deviceScope])},deviceTheme:{...item.deviceTheme,[deviceScope]:clearDeviceFlat(item.deviceTheme?.[deviceScope])}});return;}
     if(element.dataset.sharedStyle) sharedStore.current.updateStylePatch(clearDeviceGroup(sharedStore.current.getSnapshot(),'deviceFieldStyles',element.dataset.sharedStyle));
   };
   const modeledAnchor=anchor?.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || anchor;
@@ -501,9 +506,9 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
     <div className="home-visual-toolbar">
-      {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); }}>{label}</button>)}
-      <label>스타일 적용 <select value={styleScope} onChange={e=>{const value=e.target.value,section=sectionsStore.current.getSnapshot().categories,grid=value==='common'?section.gridStyle:section.deviceGridStyles?.[value];setGapX(grid?.columnGap?.replace('px','') || '');setGapY(grid?.rowGap?.replace('px','') || '');setStyleScope(value);if(value!=='common'){setSelected(null);setViewport(value);}}}><option value="common">모든 기기</option><option value="desktop">PC만</option><option value="tablet">태블릿만</option><option value="mobile">모바일만</option></select></label>
-      <button type="button" disabled={!canResetDeviceStyle} title={canResetDeviceStyle ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]} 개별 스타일만 해제합니다.` : '먼저 편집할 요소를 선택하세요.'} onClick={() => {clearSelectedDeviceStyle(); if(selected?.kind==='image') requestAnimationFrame(()=>setImageSize(Math.round((Number.parseFloat(anchor.style.getPropertyValue('--editor-image-scale') || anchor.style.getPropertyValue('scale')) || 1)*100)));}}>공통 스타일로 되돌리기</button>
+      {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); setStyleScope(value); }}>{label}</button>)}
+      <label>스타일 적용 <select value={styleScope} onChange={e=>{const value=e.target.value,section=sectionsStore.current.getSnapshot().categories,grid=value==='common'?section.gridStyle:section.deviceGridStyles?.[value];setGapX(grid?.columnGap?.replace('px','') || '');setGapY(grid?.rowGap?.replace('px','') || '');setStyleScope(value);if(value!=='common'){setSelected(null);setViewport(value);}}}><option value="common">모든 기기에 적용</option><option value="desktop">PC만</option><option value="tablet">태블릿만</option><option value="mobile">모바일만</option></select></label>
+      <button type="button" disabled={!canResetDeviceStyle || !activeStyleKeys?.length} title={canResetDeviceStyle && activeStyleKeys?.length ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]} 개별 스타일만 해제합니다.` : '요소를 선택한 뒤 되돌릴 스타일 항목을 선택하세요.'} onClick={() => {clearSelectedDeviceStyle(); if(selected?.kind==='image') requestAnimationFrame(()=>setImageSize(Math.round((Number.parseFloat(anchor.style.getPropertyValue('--editor-image-scale') || anchor.style.getPropertyValue('scale')) || 1)*100)));}}>공통 스타일로 되돌리기</button>
       <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>편집 모드</button>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>미리보기 모드</button>
       <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '기존 화면으로' : '전체화면'}</button>
@@ -527,7 +532,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
       <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
       {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} />, frameDocument.getElementById('preview-root'))}
     </div>
-    {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
+    {active && mode === 'edit' && selected && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'text' && <>
         <strong>문구</strong>
         <label>글꼴 <select defaultValue="" onChange={e => format('fontFamily', e.target.value)}><option value="">기존 글꼴</option><option value="Pretendard, sans-serif">프리텐다드</option><option value="'Noto Serif KR', serif">Noto Serif KR</option><option value="'Nanum Gothic', sans-serif">나눔고딕</option></select></label>
