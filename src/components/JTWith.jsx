@@ -5,8 +5,8 @@ import { defaultHomeHero } from '../data/homeHero';
 import { defaultHomeCategories } from '../data/homeCategories';
 import { defaultHomePrograms } from '../data/homePrograms';
 import { defaultHomeBrand } from '../data/homeBrand';
+import { defaultHomeShared } from '../data/homeShared';
 
-const nav = [ ['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'] ];
 const statusLabels = { development: '개발 중', beta: '베타 테스트', upcoming: '출시 예정', released: '정식 출시' };
 const programs = [
   { name: '지니 럭키박스', category: 'INTERACTIVE APP', desc: '두근거리는 순간을 만드는 인터랙티브 경험', Icon: Gift, tone: 'lilac' },
@@ -17,8 +17,36 @@ const programs = [
 // A local catalogue for this initial screen; the same fields can later come from the admin backend.
 const programIds = Object.fromEntries(defaultHomePrograms.map(program => [program.name, program.id]));
 function IconArt({Icon,tone='lilac',large=false}) { return <div className={`jt-art ${tone} ${large?'large':''}`} aria-hidden="true"><div className="jt-art-orbit"/><div className="jt-art-tile"><Icon strokeWidth={1.45}/></div><span className="jt-art-dot"/></div>; }
-function SiteHeader({path}) { const [menu,setMenu]=useState(false); return <header className="jt-header"><div className="jt-header-inner"><a className="jt-logo" href="/"><span className="jt-logo-mark">jt<span>·</span></span><span>JT WITH<small>CREATE YOUR EVERYDAY</small></span></a><nav className={`jt-nav ${menu?'open':''}`} aria-label="주 메뉴">{nav.map(([href,label])=><a key={href} href={href} aria-current={path===href?'page':undefined}>{label}</a>)}<a className="jt-mobile-link" href="/account">로그인 / 마이페이지</a><a className="jt-mobile-link" href="/admin">관리자</a></nav><div className="jt-header-actions"><a href="/account"><UserRound size={16}/> 로그인 / 마이페이지</a><a href="/admin">관리자</a></div><button className="jt-menu-button" onClick={()=>setMenu(!menu)} aria-label={menu?'메뉴 닫기':'메뉴 열기'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></div></header> }
-function Footer(){return <footer className="jt-footer"><div><a href="/" className="jt-footer-logo">JT WITH<span>.</span></a><p>당신의 일상에 작은 가능성을 더합니다.</p></div><div className="jt-footer-links"><a href="/about">JT 소개</a><a href="/class">지니튜터 클래스</a><a href="/admin">관리자</a></div><small>© 2026 JT WITH. All rights reserved.</small></footer>}
+const getDefaultShared=()=>defaultHomeShared;
+function useShared(store){return useSyncExternalStore(store?.subscribe || noHeroSubscription,store?.getSnapshot || getDefaultShared,getDefaultShared);}
+function SharedText({value}){return Array.isArray(value)?<HeroText runs={value}/>:value;}
+function useSharedStyles(root,styles){
+  const previous=useRef({});
+  useLayoutEffect(()=>{
+    for(const element of root.current?.querySelectorAll('[data-shared-style]') || []){
+      const id=element.dataset.sharedStyle;
+      for(const property of Object.keys(previous.current[id] || {})) element.style.removeProperty(property);
+      for(const [property,value] of Object.entries(styles?.[id] || {})) element.style.setProperty(property,value,'important');
+    }
+    previous.current=styles || {};
+  },[styles]);
+}
+function SiteHeader({path,sharedStore}) {
+  const [menu,setMenu]=useState(false), shared=useShared(sharedStore),root=useRef(null);
+  useSharedStyles(root,shared.fieldStyles);
+  return <header ref={root} className="jt-header"><div className="jt-header-inner"><a className="jt-logo" data-shared-link="header-brand" href={shared.header.href || undefined}><span className="jt-logo-mark">jt<span>·</span></span><span>{shared.header.brand}<small>CREATE YOUR EVERYDAY</small></span></a><nav className={`jt-nav ${menu?'open':''}`} aria-label="주 메뉴">{shared.header.nav.map(({id,href,label})=><a key={id} data-shared-link={`header-${id}`} data-shared-style={`header-${id}`} href={href || undefined} aria-current={path===href?'page':undefined}><SharedText value={label}/></a>)}<a className="jt-mobile-link" href="/account">로그인 / 마이페이지</a><a className="jt-mobile-link" href="/admin">관리자</a></nav><div className="jt-header-actions"><a href="/account"><UserRound size={16}/> 로그인 / 마이페이지</a><a href="/admin">관리자</a></div><button className="jt-menu-button" onClick={()=>setMenu(!menu)} aria-label={menu?'메뉴 닫기':'메뉴 열기'} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></div></header>;
+}
+function Footer({sharedStore}){
+  const shared=useShared(sharedStore),footer=shared.footer,root=useRef(null);
+  useSharedStyles(root,shared.fieldStyles);
+  useLayoutEffect(()=>{
+    for(const element of root.current?.querySelectorAll('a,p,small,span') || []){
+      if(footer.textColor) element.style.setProperty('color',footer.textColor,'important');
+      else if(!shared.fieldStyles?.[element.dataset.sharedStyle]?.color) element.style.removeProperty('color');
+    }
+  },[footer.textColor,shared.fieldStyles,footer.links]);
+  return <footer ref={root} className="jt-footer" data-shared-section="footer" style={{...footer.sectionStyle,...(footer.lineColor?{borderTop:`1px solid ${footer.lineColor}`}:{})}}><div><a href={footer.href || undefined} data-shared-link="footer-brand" className="jt-footer-logo">{footer.brand}<span>.</span></a><p data-shared-field="footer-description" data-shared-style="footer-description"><SharedText value={footer.description}/></p></div><div className="jt-footer-links">{footer.links.map(link=><a key={link.id} data-shared-link={`footer-${link.id}`} data-shared-style={`footer-${link.id}`} href={link.href || undefined}><SharedText value={link.label}/></a>)}</div><small data-shared-field="footer-copyright" data-shared-style="footer-copyright"><SharedText value={footer.copyright}/></small></footer>;
+}
 function SectionHeading({eyebrow,title,desc,href}){return <div className="jt-section-heading"><div><span className="jt-eyebrow">{eyebrow}</span><h2>{title}</h2><p>{desc}</p></div>{href&&<a className="jt-text-link" href={href}>전체 보기 <ArrowRight size={16}/></a>}</div>}
 
 const noHeroSubscription = () => () => {};
@@ -104,4 +132,4 @@ function Home({heroStore,categoryStore,programStore,brandStore}){return <><HomeH
 function Apps(){return <section className="jt-page"><span className="jt-eyebrow">MADE FOR EVERYDAY</span><h1>앱 & <em>프로그램</em></h1><p className="jt-page-intro">아이디어가 일상에 도움이 되는 도구가 되기까지.<br/>JT가 만들고 있는 프로그램을 소개합니다.</p><div className="jt-program-grid">{programs.map(({name,category,desc,Icon,tone,status})=><article className="jt-program" id={programIds[name]} key={name}><div className="jt-card-top"><span>{category}</span><span className="jt-status">{statusLabels[status] || '상태 확인 중'}</span></div><IconArt Icon={Icon} tone={tone}/><h2>{name}</h2><p>{desc}</p><div className="jt-program-footer"><span>자세한 정보 준비 중</span><ArrowUpRight size={18}/></div></article>)}</div><p className="jt-caption">프로그램별 출시 상태와 이용 방법은 확인 후 안내할 예정입니다.</p></section>}
 function EmptyPage({kind}){const gallery=kind==='gallery';return <section className="jt-page"><span className="jt-eyebrow">{gallery?'CREATIVE COLLECTION':'DIGITAL LIBRARY'}</span><h1>{gallery?<>크리에이티브 <em>갤러리</em></>:<>디지털 <em>콘텐츠</em></>}</h1><p className="jt-page-intro">{gallery?'JT의 시선으로 담아낸 다양한 창작과 시도를 소개합니다.':'아이디어를 일상에서 활용할 수 있도록 디지털 콘텐츠를 준비하고 있습니다.'}</p><div className="jt-empty"><IconArt Icon={gallery?Palette:FolderOpen} tone={gallery?'peach':'blue'} large/><span>COMING TOGETHER</span><h2>{gallery?'작품을 차곡차곡 준비하고 있어요.':'새로운 콘텐츠를 준비하고 있어요.'}</h2><p>새로운 이야기를 이곳에서 만나보세요.</p><a href="/" className="jt-secondary">홈으로 돌아가기 <ArrowRight size={16}/></a></div></section>}
 function About(){return <section className="jt-page jt-about"><span className="jt-eyebrow">ABOUT JT WITH</span><h1>안녕하세요,<br/><em>JT WITH</em>입니다.</h1><p className="jt-about-lead">배우는 즐거움과 만드는 기쁨을<br/>일상의 더 가까운 곳으로.</p><div className="jt-about-grid"><div><span>OUR STORY</span><h2>호기심에서 시작해<br/>함께 나누는 이야기.</h2><p>JT WITH는 배움, 디지털 도구, 콘텐츠와 창작을 한곳에 모은 개인 브랜드 공간입니다. 일상 속 작은 불편을 발견하고, 새로운 아이디어를 시도하며 그 과정을 함께 나눕니다.</p><p>당신의 관심과 가능성이 이어지는 공간이 되기를 바랍니다.</p><a className="jt-primary" href="/class">지니튜터 클래스 만나보기 <ArrowRight size={16}/></a></div><div className="jt-about-art"><IconArt Icon={Sparkles} tone="lilac" large/><span>CURIOUS MIND,<br/>CREATIVE LIFE.</span></div></div></section>}
-export default function JTWith({path,onAccount,onAdmin,heroStore,categoryStore,programStore,brandStore}) { return <div className="jt-site"><SiteHeader path={path}/>{path==='/class'?null:<main>{path==='/'?<Home heroStore={heroStore} categoryStore={categoryStore} programStore={programStore} brandStore={brandStore}/>:path==='/apps'?<Apps/>:path==='/digital'?<EmptyPage kind="digital"/>:path==='/gallery'?<EmptyPage kind="gallery"/>:path==='/about'?<About/>:path==='/account'?<section className="jt-page"><span className="jt-eyebrow">YOUR SPACE</span><h1>로그인 / <em>마이페이지</em></h1><p className="jt-page-intro">기존 지니튜터클래스 계정과 수강함을 확인할 수 있습니다.</p><div className="jt-account"><button className="jt-primary" onClick={onAccount}>마이페이지 열기 <ArrowRight size={16}/></button><a className="jt-secondary" href="/class">클래스 로그인으로 이동</a><p>수강함은 현재 예시 화면입니다.</p></div></section>:path==='/admin'?<section className="jt-page"><span className="jt-eyebrow">ADMINISTRATION</span><h1>관리자 <em>페이지</em></h1><p className="jt-page-intro">관리자 계정으로 로그인하여 기존 대시보드를 이용하세요.</p><button className="jt-primary" onClick={onAdmin}>관리자 로그인 <ArrowRight size={16}/></button></section>:<section className="jt-page"><h1>페이지를 찾을 수 없습니다.</h1><a href="/" className="jt-secondary">홈으로 돌아가기</a></section>}</main>}<Footer/></div> }
+export default function JTWith({path,onAccount,onAdmin,heroStore,categoryStore,programStore,brandStore,sharedStore}) { return <div className="jt-site"><SiteHeader path={path} sharedStore={sharedStore}/>{path==='/class'?null:<main>{path==='/'?<Home heroStore={heroStore} categoryStore={categoryStore} programStore={programStore} brandStore={brandStore}/>:path==='/apps'?<Apps/>:path==='/digital'?<EmptyPage kind="digital"/>:path==='/gallery'?<EmptyPage kind="gallery"/>:path==='/about'?<About/>:path==='/account'?<section className="jt-page"><span className="jt-eyebrow">YOUR SPACE</span><h1>로그인 / <em>마이페이지</em></h1><p className="jt-page-intro">기존 지니튜터클래스 계정과 수강함을 확인할 수 있습니다.</p><div className="jt-account"><button className="jt-primary" onClick={onAccount}>마이페이지 열기 <ArrowRight size={16}/></button><a className="jt-secondary" href="/class">클래스 로그인으로 이동</a><p>수강함은 현재 예시 화면입니다.</p></div></section>:path==='/admin'?<section className="jt-page"><span className="jt-eyebrow">ADMINISTRATION</span><h1>관리자 <em>페이지</em></h1><p className="jt-page-intro">관리자 계정으로 로그인하여 기존 대시보드를 이용하세요.</p><button className="jt-primary" onClick={onAdmin}>관리자 로그인 <ArrowRight size={16}/></button></section>:<section className="jt-page"><h1>페이지를 찾을 수 없습니다.</h1><a href="/" className="jt-secondary">홈으로 돌아가기</a></section>}</main>}<Footer sharedStore={sharedStore}/></div> }

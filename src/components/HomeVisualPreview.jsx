@@ -5,6 +5,7 @@ import { createHomeHeroStore, defaultHomeHero } from '../data/homeHero';
 import { createHomeCategoryStore } from '../data/homeCategories';
 import { createHomeProgramStore } from '../data/homePrograms';
 import { createHomeBrandStore } from '../data/homeBrand';
+import { createHomeSharedStore } from '../data/homeShared';
 import './home-visual-preview.css';
 
 const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'], ['/account', '로그인 / 마이페이지'], ['/admin', '관리자']];
@@ -50,6 +51,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   if (!programStore.current) programStore.current = createHomeProgramStore();
   const brandStore = useRef(null);
   if (!brandStore.current) brandStore.current = createHomeBrandStore();
+  const sharedStore = useRef(null);
+  if (!sharedStore.current) sharedStore.current = createHomeSharedStore();
   const [viewport, setViewport] = useState('desktop');
   const [revision, setRevision] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
@@ -158,7 +161,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); frameDocument?.defaultView?.removeEventListener('scroll', update, true); };
   }, [anchor, selected?.kind, viewport, fullscreen, frameDocument, active]);
 
-  function reset() { resetting.current = true; heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); setSelected(null); setCard(null); setCards([]); setHiddenSections([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
+  function reset() { resetting.current = true; heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); setSelected(null); setCard(null); setCards([]); setHiddenSections([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {
     if (!frameDocument) return;
     const items = [...frameDocument.querySelectorAll('.jt-explore-grid > .jt-explore-card, .jt-featured-grid > .jt-featured-card')];
@@ -221,20 +224,30 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     const section = target.closest('.jt-bottom,.jt-footer,.jt-featured-programs,.jt-section:has(> .jt-explore-grid)');
     if (section) setSelected({kind:'section',element:section});
   }
-  function finish(event) {
-    if (event.target.isContentEditable && !floating.current?.contains(event.relatedTarget)) {
-      event.target.contentEditable = 'false';
-      const field = event.target.dataset.heroField;
-      if (field === 'title' || field === 'description') heroStore.current.update({[field]: readHeroText(event.target)});
-      const categoryField = event.target.dataset.categoryField;
-      const categoryId = event.target.closest('[data-category-id]')?.dataset.categoryId;
-      if (categoryId && categoryField) categoryStore.current.update(categoryId,{[categoryField]:readHeroText(event.target)});
-      const programField=event.target.dataset.programField;
-      const programId=event.target.closest('[data-program-id]')?.dataset.programId;
-      if(programId && programField) programStore.current.update(programId,{[programField]:readHeroText(event.target)});
-      const brandField=event.target.dataset.brandField;
-      if(brandField) brandStore.current.update({[brandField]:readHeroText(event.target)});
+  function commitText(element) {
+    if(!element?.isContentEditable) return;
+    element.contentEditable = 'false';
+    const field = element.dataset.heroField;
+    if (field === 'title' || field === 'description') heroStore.current.update({[field]: readHeroText(element)});
+    const categoryField = element.dataset.categoryField;
+    const categoryId = element.closest('[data-category-id]')?.dataset.categoryId;
+    if (categoryId && categoryField) categoryStore.current.update(categoryId,{[categoryField]:readHeroText(element)});
+    const programField=element.dataset.programField;
+    const programId=element.closest('[data-program-id]')?.dataset.programId;
+    if(programId && programField) programStore.current.update(programId,{[programField]:readHeroText(element)});
+    const brandField=element.dataset.brandField;
+    if(brandField) brandStore.current.update({[brandField]:readHeroText(element)});
+    const sharedField=element.dataset.sharedField;
+    if(sharedField==='footer-description') sharedStore.current.updateSection('footer',{description:readHeroText(element)});
+    if(sharedField==='footer-copyright') sharedStore.current.updateSection('footer',{copyright:readHeroText(element)});
+    const sharedLink=element.dataset.sharedLink;
+    if(sharedLink && !sharedLink.endsWith('-brand')) {
+      const [section,...parts]=sharedLink.split('-');
+      sharedStore.current.updateLink(section,parts.join('-'),{label:readHeroText(element)});
     }
+  }
+  function finish(event) {
+    if (!floating.current?.contains(event.relatedTarget)) commitText(event.target);
   }
   function keyDown(event) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || !event.target.isContentEditable) return;
@@ -279,6 +292,12 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     const programId=anchor.closest('[data-program-id]')?.dataset.programId;
     if(programId && anchor.matches('.jt-featured-link')) programStore.current.update(programId,{href:value,linkLabel:linkText});
     if(anchor.dataset.brandStyle==='button') brandStore.current.update({button:{label:linkText,href:value}});
+    const sharedLink=anchor.dataset.sharedLink;
+    if(sharedLink) {
+      const [section,...parts]=sharedLink.split('-'),id=parts.join('-');
+      if(id==='brand') sharedStore.current.updateSection(section,{brand:linkText,href:value});
+      else sharedStore.current.updateLink(section,id,{href:value,...(!selected.linkOnly?{label:linkText}:{})});
+    }
     setSelected(null);
   }
   function addCard(selector, cloneSource) {
@@ -349,6 +368,13 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     const link = selected?.kind === 'link' ? anchor : null;
     const list = link?.closest('.jt-footer-links');
     if (!list) return;
+    const sharedId=link.dataset.sharedLink?.replace(/^footer-/,'');
+    if(sharedId) {
+      if(action==='add') sharedStore.current.addFooterLink(sharedId);
+      else if(action==='delete') { if(sharedId==='admin') {window.alert('관리자 메뉴는 삭제할 수 없습니다.');return;} if(window.confirm('이 시험 화면의 메뉴를 삭제할까요?')) {sharedStore.current.removeFooterLink(sharedId);setSelected(null);} }
+      else sharedStore.current.moveFooterLink(sharedId,action==='up'?-1:1);
+      return;
+    }
     if (action === 'add') { const item=link.cloneNode(true); item.removeAttribute('href'); item.textContent='새 메뉴'; list.insertBefore(item,link.nextSibling); return; }
     if (link.getAttribute('href') === '/admin' && action === 'delete') { window.alert('관리자 메뉴는 삭제할 수 없습니다.'); return; }
     if (action === 'delete') { if(window.confirm('이 시험 화면의 메뉴를 삭제할까요?')) {link.remove();setSelected(null);} return; }
@@ -372,7 +398,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     programStore.current.update(id,{fieldStyles:{...item.fieldStyles,[field]:{...item.fieldStyles?.[field],...patch}}});
   };
   const setBrandStyle = (field,patch)=>{const styles=brandStore.current.getSnapshot().styles;brandStore.current.update({styles:{...styles,[field]:{...styles?.[field],...patch}}});};
-  const format = (property, value) => { if (selected?.kind === 'text') { const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = anchor.dataset.heroField; const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=anchor.dataset.categoryField; const programId=anchor.closest('[data-program-id]')?.dataset.programId; const programField=anchor.dataset.programField; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,{fieldStyles:{...item.fieldStyles,[categoryField]:{...item.fieldStyles?.[categoryField],[cssProperty]:value}}});} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(anchor.dataset.brandField) setBrandStyle(anchor.dataset.brandField,{[cssProperty]:value}); else anchor.style.setProperty(cssProperty, value, 'important'); anchor.focus(); } };
+  const format = (property, value) => { if (selected?.kind === 'text') { const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = anchor.dataset.heroField; const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=anchor.dataset.categoryField; const programId=anchor.closest('[data-program-id]')?.dataset.programId; const programField=anchor.dataset.programField; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,{fieldStyles:{...item.fieldStyles,[categoryField]:{...item.fieldStyles?.[categoryField],[cssProperty]:value}}});} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(anchor.dataset.brandField) setBrandStyle(anchor.dataset.brandField,{[cssProperty]:value}); else if(anchor.dataset.sharedStyle) sharedStore.current.updateFieldStyle(anchor.dataset.sharedStyle,{[cssProperty]:value}); else anchor.style.setProperty(cssProperty, value, 'important'); anchor.focus(); } };
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
@@ -397,7 +423,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) onDirtyChange(true); }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <iframe ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} />, frameDocument.getElementById('preview-root'))}
     </div>
     {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'text' && <>
@@ -408,7 +434,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
         <label>색상 <input type="color" value={color} onChange={e => { setColor(e.target.value); format('color', e.target.value); }} /></label>
         <label>정렬 <select defaultValue="" onChange={e => format('textAlign', e.target.value)}><option value="">기존</option><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
         <span>줄바꿈: Enter</span>
-        {anchor.closest('a') && <button type="button" onClick={() => { const link=anchor.closest('a'); anchor.contentEditable='false'; setLinkValue(link.getAttribute('href') || ''); setLinkText(linkLabelNode(link)?.textContent.trim() || ''); setSelected({kind:'link',element:link,linkOnly:link!==anchor}); }}>링크 설정</button>}
+        {anchor.closest('a') && <button type="button" onClick={() => { const link=anchor.closest('a'); commitText(anchor); setLinkValue(link.getAttribute('href') || ''); setLinkText(linkLabelNode(link)?.textContent.trim() || ''); setSelected({kind:'link',element:link,linkOnly:link!==anchor}); }}>링크 설정</button>}
       </>}
       {selected.kind === 'image' && <><strong>이미지</strong><button type="button" onClick={() => { backgroundPending.current = false; picker.current?.click(); }}>교체</button>
         <label>크기 <input type="range" min="50" max="150" value={imageSize} onChange={e => { const value = Number(e.target.value); setImageSize(value); const programId=anchor.closest('[data-program-id]')?.dataset.programId; if (anchor.matches('.jt-hero-feature-image')) { const styles=heroStore.current.getSnapshot().styles || defaultHomeHero.styles; heroStore.current.update({styles:{...styles,image:{...styles.image,width:`${value}%`,'max-width':'100%'}}}); } else if(programId) setProgramStyle(programId,'image',{width:`${value}%`,'max-width':'100%'}); else if(!setCategoryImageStyle(anchor,{width:`${value}%`,'max-width':'100%'})) { anchor.style.width = `${value}%`; anchor.style.maxWidth = '100%'; } }} /> {imageSize}%</label>
@@ -422,13 +448,13 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
         <button type="button" onClick={() => { const value = linkValue.trim(); if (!value || !validUrl(value)) { window.alert('테스트할 올바른 주소를 입력하세요.'); return; } window.open(value, '_blank', 'noopener,noreferrer'); }}>새 탭에서 연결 테스트</button></>}
       {selected.kind === 'link' && anchor.matches('.jt-primary,.jt-secondary,.jt-featured-link') && <><label>버튼 배경 <input type="color" defaultValue="#6a3b99" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'background-color':e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'background-color':e.target.value});else anchor.style.backgroundColor=e.target.value;}} /></label><label>버튼 글자색 <input type="color" defaultValue="#ffffff" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{color:e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{color:e.target.value});else anchor.style.setProperty('color',e.target.value,'important');}} /></label><label>버튼 둥글기 <input type="number" min="0" max="60" onChange={e=>{const value=`${Math.max(0,Math.min(60,Number(e.target.value)))}px`;const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'border-radius':value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'border-radius':value});else anchor.style.borderRadius=value;}} /></label></>}
       {selected.kind === 'link' && anchor.closest('.jt-footer-links') && <><button type="button" onClick={() => footerMenu('add')}>메뉴 추가</button><button type="button" onClick={() => footerMenu('up')}>메뉴 앞으로</button><button type="button" onClick={() => footerMenu('down')}>메뉴 뒤로</button><button type="button" onClick={() => footerMenu('delete')}>메뉴 삭제</button></>}
-      {selected.kind === 'section' && <><strong>영역 디자인</strong><label>배경색 <input type="color" defaultValue="#f6f1fb" onChange={e => { if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{...brandStore.current.getSnapshot().sectionStyle,background:e.target.value}});else anchor.style.background = e.target.value; }} /></label>
-        {anchor.matches('.jt-footer') && <><label>글자색 <input type="color" defaultValue="#333333" onChange={e => { anchor.style.color=e.target.value; anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.setProperty('color',e.target.value,'important')); }} /></label><label>구분선 <input type="color" defaultValue="#c8addb" onChange={e => {anchor.style.borderTop=`1px solid ${e.target.value}`;}} /></label></>}
+      {selected.kind === 'section' && <><strong>영역 디자인</strong><label>배경색 <input type="color" defaultValue="#f6f1fb" onChange={e => { if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{...brandStore.current.getSnapshot().sectionStyle,background:e.target.value}});else if(anchor.dataset.sharedSection==='footer') sharedStore.current.updateSection('footer',{sectionStyle:{...sharedStore.current.getSnapshot().footer.sectionStyle,background:e.target.value}});else anchor.style.background = e.target.value; }} /></label>
+        {anchor.matches('.jt-footer') && <><label>글자색 <input type="color" defaultValue="#333333" onChange={e => { if(anchor.dataset.sharedSection==='footer') sharedStore.current.updateSection('footer',{textColor:e.target.value});else {anchor.style.color=e.target.value; anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.setProperty('color',e.target.value,'important'));} }} /></label><label>구분선 <input type="color" defaultValue="#c8addb" onChange={e => {if(anchor.dataset.sharedSection==='footer')sharedStore.current.updateSection('footer',{lineColor:e.target.value});else anchor.style.borderTop=`1px solid ${e.target.value}`;}} /></label></>}
         {!anchor.matches('.jt-footer') && <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({visible:false});else anchor.style.display='none';setHiddenSections(items=>[...items,anchor]);setSelected(null);}}>영역 숨기기</button>}
-        <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{}});else {anchor.style.background='';anchor.style.color='';anchor.style.borderTop='';anchor.style.opacity='';if(anchor.matches('.jt-footer')) anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.removeProperty('color'));}}}>영역 기본 디자인</button></>}
+        <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{}});else if(anchor.dataset.sharedSection==='footer')sharedStore.current.updateSection('footer',{sectionStyle:{},textColor:null,lineColor:null});else {anchor.style.background='';anchor.style.color='';anchor.style.borderTop='';anchor.style.opacity='';if(anchor.matches('.jt-footer')) anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.removeProperty('color'));}}}>영역 기본 디자인</button></>}
       {card && <>{card.matches('a') && <button type="button" onClick={() => {setLinkValue(card.getAttribute('href') || '');setLinkText('');setCard(null);setSelected({kind:'link',element:card,linkOnly:true});}}>카드 링크 설정</button>}<button type="button" onClick={() => moveCard(-1)}>카드 앞으로</button><button type="button" onClick={() => moveCard(1)}>카드 뒤로</button><button type="button" onClick={() => setVisibility(card, false)}>카드 숨기기</button><button type="button" onClick={() => addCard(card.closest('.jt-explore-grid') ? '.jt-explore-grid' : '.jt-featured-grid', card)}>카드 복제</button><button type="button" onClick={deleteCard}>카드 삭제</button></>}
       {card && <><label><input type="checkbox" checked={applyAllCards} onChange={e=>setApplyAllCards(e.target.checked)} /> 같은 종류 전체</label><label>카드 배경 <input type="color" defaultValue="#ffffff" onChange={e=>styleCard('backgroundColor',e.target.value)} /></label><label>테두리 색상 <input type="color" defaultValue="#c8addb" onChange={e=>styleCard('borderColor',e.target.value)} /></label><label>테두리 두께 <input type="number" min="0" max="8" defaultValue="2" onChange={e=>styleCard('borderWidth',`${Math.max(0,Math.min(8,Number(e.target.value)))}px`)} /></label><label>둥글기 <input type="number" min="0" max="60" defaultValue="16" onChange={e=>styleCard('borderRadius',`${Math.max(0,Math.min(60,Number(e.target.value)))}px`)} /></label><label>그림자 <input type="range" min="0" max="40" defaultValue="0" onChange={e=>styleCard('boxShadow',Number(e.target.value)?`0 8px ${e.target.value}px rgba(70,35,100,.2)`:'none')} /></label><button type="button" onClick={resetCardStyle}>카드 기본 디자인</button></>}
-      <button type="button" onClick={() => setSelected(null)}>닫기</button>
+      <button type="button" onClick={() => {if(selected.kind==='text') commitText(anchor);setSelected(null);}}>닫기</button>
     </div>, document.body)}
   </section>;
 }
