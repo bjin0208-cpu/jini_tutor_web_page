@@ -22,3 +22,15 @@ export function resolveStyleGroups(common,deviceStyles,device){
   const fields=new Set([...Object.keys(common || {}),...Object.keys(overrides)]);
   return Object.fromEntries([...fields].map(field=>[field,{...common?.[field],...overrides[field]}]));
 }
+
+// Clear only one field across common and device overrides; leave other styling intact.
+export function clearStyleField(item, commonKey, deviceKey, field) {
+  const common = {...item[commonKey]};
+  delete common[field];
+  const devices = Object.fromEntries(Object.entries(item[deviceKey] || {}).map(([device, groups]) => {
+    const remaining = {...groups};
+    delete remaining[field];
+    return [device, remaining];
+  }));
+  return {[commonKey]:common, [deviceKey]:devices};
+}

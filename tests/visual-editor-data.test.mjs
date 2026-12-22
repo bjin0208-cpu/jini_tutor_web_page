@@ -5,7 +5,7 @@ import { createHomeProgramStore, defaultHomePrograms } from '../src/data/homePro
 import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js';
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
-import { resolveStyleGroups, resolvedFieldStyles } from '../src/data/responsiveStyles.js';
+import { clearStyleField, resolveStyleGroups, resolvedFieldStyles } from '../src/data/responsiveStyles.js';
 import { richTextHtml } from '../src/data/richText.js';
 
 test('category copies have distinct IDs and independent data through hide, move and removal',()=>{
@@ -89,4 +89,12 @@ test('independent drafts preserve card identity, visibility and ordering without
 test('editable text preserves emphasis and line breaks while escaping input',()=>{
   assert.equal(richTextHtml([{text:'안녕 <script>'},{break:true},{text:'함께 & 계속',emphasis:true}]),'안녕 &lt;script&gt;<br><em>함께 &amp; 계속</em>');
   assert.equal(richTextHtml('"quoted"'), '&quot;quoted&quot;');
+});
+
+
+test('resetting an image removes image overrides without changing other styles',()=>{
+  const item={fieldStyles:{image:{width:'90%'},title:{color:'red'}},deviceFieldStyles:{mobile:{image:{visibility:'hidden'},title:{color:'blue'}},desktop:{image:{width:'120%'}}}};
+  const result=clearStyleField(item,'fieldStyles','deviceFieldStyles','image');
+  assert.deepEqual(result,{fieldStyles:{title:{color:'red'}},deviceFieldStyles:{mobile:{title:{color:'blue'}},desktop:{}}});
+  assert.deepEqual(item.fieldStyles.image,{width:'90%'});
 });
