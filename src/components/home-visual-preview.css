@@ -81,3 +81,16 @@
 .home-visual-panel-tools input:not([type]){max-width:100%}
 @media(max-width:900px){.home-visual-workspace{display:block}.home-visual-sidebar.is-closed{position:static;width:100%;max-height:none;margin-bottom:12px}.home-visual-sidebar.is-open{position:fixed;z-index:110;top:120px;left:12px;width:min(290px,calc(100vw - 24px));max-height:calc(100vh - 132px);box-shadow:0 4px 18px #29153c44}.home-visual-workspace-main{width:100%}}
 @media(max-width:560px){.home-visual-sidebar.is-open{top:175px;max-height:calc(100vh - 187px)}}
+
+/* Full-window editor: each pane scrolls independently while the iframe keeps its device viewport. */
+.jt-readable-dark:has(.home-visual-fullscreen){z-index:120}
+.home-visual-fullscreen{box-sizing:border-box;width:100%;height:100dvh;padding:12px;overflow:hidden}
+.home-visual-fullscreen>.home-visual-workspace{flex:1;min-height:0;align-items:stretch}
+.home-visual-fullscreen .home-visual-management{flex-shrink:0}
+.home-visual-fullscreen .home-visual-sidebar{position:relative;top:auto;max-height:100%;height:100%}
+.home-visual-fullscreen .home-visual-sidebar.is-closed{height:auto}
+.home-visual-fullscreen .home-visual-workspace-main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.home-visual-fullscreen .home-visual-workspace-main>p{flex-shrink:0}
+.home-visual-fullscreen .home-visual-preview{flex:1;min-height:0;overflow:hidden}
+.home-visual-frame-stage{margin:0 auto;overflow:hidden}
+@media(max-width:900px){.home-visual-fullscreen>.home-visual-workspace{display:flex;flex-direction:column}.home-visual-fullscreen .home-visual-sidebar.is-open{position:fixed;top:12px;left:12px;max-height:calc(100vh - 24px);height:auto}.home-visual-fullscreen .home-visual-sidebar.is-closed{flex:none}.home-visual-fullscreen .home-visual-workspace-main{flex:1;min-height:0}}

@@ -87,7 +87,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const [revision, setRevision] = useState(0);
   const [frameGeneration, setFrameGeneration] = useState(0);
   const testFrame = import.meta.env.DEV && new URLSearchParams(window.location.search).has('editorFrameTest');
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(true);
+  const [previewSize, setPreviewSize] = useState({width: 0, height: 0});
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
   const [panelTarget, setPanelTarget] = useState(null);
   const [mode, setMode] = useState('edit');
@@ -116,6 +117,16 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const originals = useRef(new Map());
   const picker = useRef(null);
   const preview = useRef(null);
+  useLayoutEffect(() => {
+    const element = preview.current;
+    if (!element || !active) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setPreviewSize(previous => previous.width === width && previous.height === height ? previous : {width, height});
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [active, fullscreen]);
   const frame = useRef(null);
   const floating = useRef(null);
   const backgroundPending = useRef(false);
@@ -557,6 +568,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const styleLabels={'font-family':'글꼴','font-size':'글자 크기','font-weight':'굵기',color:'색상','text-align':'정렬','--editor-image-scale':'이미지 크기',width:'이미지 크기',scale:'이미지 크기',visibility:'표시 여부',background:'배경색',backgroundColor:'카드 배경색',borderColor:'테두리 색상',borderWidth:'테두리 두께',borderRadius:'모서리',boxShadow:'그림자',textColor:'글자색',lineColor:'구분선','background-color':'배경색','border-radius':'모서리'};
   const currentStyleName=styleLabels[effectiveStyleKeys?.[0]] || '선택 스타일';
   const format = (property, value) => { if (selected?.kind === 'text') { const editAnchor=anchor; const targetAnchor=editAnchor.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || editAnchor; const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = targetAnchor.dataset.heroField; const categoryId=targetAnchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=targetAnchor.dataset.categoryField; const programId=targetAnchor.closest('[data-program-id]')?.dataset.programId; const programField=targetAnchor.dataset.programField; const sectionId=targetAnchor.closest('[data-section-id]')?.dataset.sectionId; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,scopedGroupPatch(item,categoryField,{[cssProperty]:value},'fieldStyles','deviceFieldStyles'));} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(targetAnchor.dataset.brandField) setBrandStyle(targetAnchor.dataset.brandField,{[cssProperty]:value}); else if(sectionId && targetAnchor.dataset.sectionField) {const item=sectionsStore.current.getSnapshot()[sectionId];sectionsStore.current.update(sectionId,scopedGroupPatch(item,targetAnchor.dataset.sectionField,{[cssProperty]:value},'styles','deviceStyles'));} else if(targetAnchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(scopedGroupPatch(sharedStore.current.getSnapshot(),targetAnchor.dataset.sharedStyle,{[cssProperty]:value},'fieldStyles','deviceFieldStyles')); editAnchor.focus(); } };
+  const frameScale = previewSize.width ? Math.min(1, previewSize.width / sizes[viewport]) : 1;
+  const frameHeight = fullscreen && previewSize.height ? previewSize.height / frameScale : 800;
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`} onPointerDownCapture={e=>{if(e.target?.type!=='range')historyGroup.current=null;}}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
@@ -629,7 +642,9 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
-      <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
+      <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
+        <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
+      </div>
       {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} />, frameDocument.getElementById('preview-root'))}
     </div>
     </div>
