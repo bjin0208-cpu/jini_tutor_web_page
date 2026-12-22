@@ -66,3 +66,20 @@ test('device-specific values override only their own common properties',()=>{
   assert.deepEqual(resolvedFieldStyles({borderWidth:'2px'},{mobile:{borderWidth:'4px'}},'mobile'),{borderWidth:'4px'});
   assert.equal(common.title.color,'blue');
 });
+
+test('independent drafts preserve card identity, visibility and ordering without changing public defaults',()=>{
+  for (const [create,defaults] of [[createHomeCategoryStore,defaultHomeCategories],[createHomeProgramStore,defaultHomePrograms]]) {
+    const draft=create(), other=create(), first=draft.getSnapshot()[0].id, second=draft.getSnapshot()[1].id;
+    const added=draft.add(),copy=draft.add(first);
+    assert.equal(new Set(draft.getSnapshot().map(item=>item.id)).size,draft.getSnapshot().length);
+    draft.update(first,{visible:false,cardStyle:{borderWidth:'3px'},deviceCardStyles:{mobile:{borderWidth:'5px'}}});
+    draft.move(copy,second); draft.remove(added);
+    const item=draft.getSnapshot().find(entry=>entry.id===first);
+    assert.equal(item.visible,false);
+    assert.equal(resolvedFieldStyles(item.cardStyle,item.deviceCardStyles,'mobile').borderWidth,'5px');
+    assert.equal(resolvedFieldStyles(item.cardStyle,item.deviceCardStyles,'desktop').borderWidth,'3px');
+    draft.update(first,{deviceCardStyles:{mobile:{}}});
+    assert.equal(resolvedFieldStyles(draft.getSnapshot().find(entry=>entry.id===first).cardStyle,draft.getSnapshot().find(entry=>entry.id===first).deviceCardStyles,'mobile').borderWidth,'3px');
+    assert.deepEqual(other.getSnapshot(),defaults);
+  }
+});

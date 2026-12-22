@@ -1,5 +1,6 @@
 // The current homepage is the baseline; editor changes stay in a separate store.
 export const defaultHomeHero = {
+  overline: [{ text: 'CREATE · LEARN · SHARE' }],
   title: [{ text: '일상을 더 다채롭게,' }, { break: true }, { text: '가능성을 함께.', emphasis: true }],
   description: [{ text: '배움과 창작, 그리고 새로운 아이디어가 만나는 곳.' }, { break: true }, { text: 'JT WITH에서 일상의 작은 변화를 시작해 보세요.' }],
   image: { src: '/images/jt-with-hero-feature.png', alt: 'AI 노트북과 책, 전구, 그림 도구, 집을 담은 창작 이미지' },

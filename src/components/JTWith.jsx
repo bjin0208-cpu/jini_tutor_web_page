@@ -70,7 +70,7 @@ function HomeHero({ heroStore }) {
   const styles=useMemo(()=>resolveStyleGroups(hero.styles || defaultHomeHero.styles,hero.deviceStyles,device),[hero.styles,hero.deviceStyles,device]);
   const previousStyles = useRef({});
   useLayoutEffect(() => {
-    for (const field of ['title', 'description', 'image', 'button-primary', 'button-secondary']) {
+    for (const field of ['overline', 'title', 'description', 'image', 'button-primary', 'button-secondary']) {
       const element = root.current?.querySelector(`[data-hero-style="${field}"]`);
       if (!element) continue;
       for (const property of Object.keys(previousStyles.current[field] || {})) element.style.removeProperty(property);
@@ -78,7 +78,7 @@ function HomeHero({ heroStore }) {
     }
     previousStyles.current = styles;
   }, [styles]);
-  return <section ref={root} className="jt-hero" style={hero.backgroundImage ? {backgroundImage: `url("${hero.backgroundImage}")`} : undefined}><div className="jt-hero-copy"><div className="jt-pill"><span/> A LITTLE MORE POSSIBLE</div><p className="jt-overline">CREATE · LEARN · SHARE</p><h1 data-hero-field="title" data-hero-style="title"><HeroText runs={hero.title}/></h1><p className="jt-hero-desc" data-hero-field="description" data-hero-style="description"><HeroText runs={hero.description}/></p><div className="jt-hero-buttons"><a href={hero.buttons.primary.href || undefined} data-hero-button="primary" data-hero-style="button-primary" className="jt-primary">{hero.buttons.primary.label} <ArrowRight size={17}/></a><a href={hero.buttons.secondary.href || undefined} data-hero-button="secondary" data-hero-style="button-secondary" className="jt-secondary">{hero.buttons.secondary.label} <ArrowUpRight size={16}/></a></div><div className="jt-hero-note"><span>✦</span> 좋은 아이디어는 일상을 조금 더 특별하게 만듭니다.</div></div><div className="jt-hero-scene"><img data-hero-style="image" className="jt-hero-feature-image" src={hero.image.src} alt={hero.image.alt} /></div><div className="jt-hero-index">01 / 04 <span/></div></section>;
+  return <section ref={root} className="jt-hero" style={hero.backgroundImage ? {backgroundImage: `url("${hero.backgroundImage}")`} : undefined}><div className="jt-hero-copy"><div className="jt-pill"><span/> A LITTLE MORE POSSIBLE</div><p className="jt-overline" data-hero-field="overline" data-hero-style="overline"><HeroText runs={hero.overline || defaultHomeHero.overline}/></p><h1 data-hero-field="title" data-hero-style="title"><HeroText runs={hero.title}/></h1><p className="jt-hero-desc" data-hero-field="description" data-hero-style="description"><HeroText runs={hero.description}/></p><div className="jt-hero-buttons"><a href={hero.buttons.primary.href || undefined} data-hero-button="primary" data-hero-style="button-primary" className="jt-primary">{hero.buttons.primary.label} <ArrowRight size={17}/></a><a href={hero.buttons.secondary.href || undefined} data-hero-button="secondary" data-hero-style="button-secondary" className="jt-secondary">{hero.buttons.secondary.label} <ArrowUpRight size={16}/></a></div><div className="jt-hero-note"><span>✦</span> 좋은 아이디어는 일상을 조금 더 특별하게 만듭니다.</div></div><div className="jt-hero-scene"><img data-hero-style="image" className="jt-hero-feature-image" src={hero.image.src} alt={hero.image.alt} /></div><div className="jt-hero-index">01 / 04 <span/></div></section>;
 }
 const getDefaultCategories = () => defaultHomeCategories;
 function CategoryCard({item}) {

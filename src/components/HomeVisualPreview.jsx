@@ -111,6 +111,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const floating = useRef(null);
   const backgroundPending = useRef(false);
   const dragged = useRef(null);
+  const pendingText = useRef(null);
   const resetting = useRef(false);
 
   useEffect(() => () => { urls.current.forEach(URL.revokeObjectURL); }, []);
@@ -195,7 +196,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); frameDocument?.defaultView?.removeEventListener('scroll', update, true); };
   }, [anchor, selected?.kind, viewport, fullscreen, frameDocument, active]);
 
-  function reset() { resetting.current = true; originals.current.clear(); heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
+  function reset() { resetting.current = true; pendingText.current=null; originals.current.clear(); heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {}
   function select(event) {
     const target = event.target;
@@ -248,30 +249,46 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     const section = target.closest('.jt-bottom,.jt-footer,.jt-featured-programs,.jt-section:has(> .jt-explore-grid)');
     if (section) setSelected({kind:'section',element:section});
   }
+  function describeText(element) {
+    const field=element.dataset.heroField;
+    if (field === 'title' || field === 'description' || field === 'overline') return {scope:'hero',field};
+    const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
+    if(categoryId && element.dataset.categoryField) return {scope:'category',id:categoryId,field:element.dataset.categoryField};
+    const programId=element.closest('[data-program-id]')?.dataset.programId;
+    if(programId && element.dataset.programField) return {scope:'program',id:programId,field:element.dataset.programField};
+    if(element.dataset.brandField) return {scope:'brand',field:element.dataset.brandField};
+    const sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
+    if(sectionId && element.dataset.sectionField) return {scope:'section',id:sectionId,field:element.dataset.sectionField};
+    if(element.dataset.sharedField==='footer-description') return {scope:'footer',field:'description'};
+    if(element.dataset.sharedField==='footer-copyright') return {scope:'footer',field:'copyright'};
+    const sharedLink=element.dataset.sharedLink;
+    if(sharedLink && !sharedLink.endsWith('-brand')) {const [section,...parts]=sharedLink.split('-');return {scope:'sharedLink',section,id:parts.join('-')};}
+    return null;
+  }
+  function persistText(target,runs) {
+    if(!target) return;
+    const {scope,id,field}=target;
+    if(scope==='hero') heroStore.current.update({[field]:runs});
+    else if(scope==='category') categoryStore.current.update(id,{[field]:runs});
+    else if(scope==='program') programStore.current.update(id,{[field]:runs});
+    else if(scope==='brand') brandStore.current.update({[field]:runs});
+    else if(scope==='section') sectionsStore.current.update(id,{[field]:runs});
+    else if(scope==='footer') sharedStore.current.updateSection('footer',{[field]:runs});
+    else if(scope==='sharedLink') sharedStore.current.updateLink(target.section,id,{label:runs});
+  }
+  function flushPendingText() {
+    if (!pendingText.current) return;
+    const {target,runs}=pendingText.current;
+    pendingText.current=null;
+    persistText(target,runs);
+  }
   function commitText(element) {
     if(!element?.isContentEditable) return;
     element.contentEditable = 'false';
-    const field = element.dataset.heroField;
-    if (field === 'title' || field === 'description') heroStore.current.update({[field]: readHeroText(element)});
-    const categoryField = element.dataset.categoryField;
-    const categoryId = element.closest('[data-category-id]')?.dataset.categoryId;
-    if (categoryId && categoryField) categoryStore.current.update(categoryId,{[categoryField]:readHeroText(element)});
-    const programField=element.dataset.programField;
-    const programId=element.closest('[data-program-id]')?.dataset.programId;
-    if(programId && programField) programStore.current.update(programId,{[programField]:readHeroText(element)});
-    const brandField=element.dataset.brandField;
-    if(brandField) brandStore.current.update({[brandField]:readHeroText(element)});
-    const sectionField=element.dataset.sectionField,sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
-    if(sectionId && sectionField) sectionsStore.current.update(sectionId,{[sectionField]:readHeroText(element)});
-    const sharedField=element.dataset.sharedField;
-    if(sharedField==='footer-description') sharedStore.current.updateSection('footer',{description:readHeroText(element)});
-    if(sharedField==='footer-copyright') sharedStore.current.updateSection('footer',{copyright:readHeroText(element)});
-    const sharedLink=element.dataset.sharedLink;
-    if(sharedLink && !sharedLink.endsWith('-brand')) {
-      const [section,...parts]=sharedLink.split('-');
-      sharedStore.current.updateLink(section,parts.join('-'),{label:readHeroText(element)});
-    }
+    pendingText.current=null;
+    persistText(describeText(element),readHeroText(element));
   }
+  useEffect(() => { if (!active) flushPendingText(); }, [active]);
   function finish(event) {
     if (!floating.current?.contains(event.relatedTarget)) commitText(event.target);
   }
@@ -502,8 +519,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     {(brand.visible === false || Object.values(sections).some(item=>item.visible === false)) && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{Object.entries(sections).filter(([,item])=>item.visible === false).map(([id,item])=><button key={id} type="button" onClick={()=>sectionsStore.current.update(id,{visible:true})}>{Array.isArray(item.title)?item.title.map(run=>run.text || '').join(''):item.title} 다시 표시</button>)}{brand.visible === false && <button type="button" onClick={()=>brandStore.current.update({visible:true})}>브랜드 소개 다시 표시</button>}</div>}
     <p>{mode === 'edit' ? '저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
-    <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) onDirtyChange(true); }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
-      <iframe ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
+    <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
+      <iframe ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
       {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} />, frameDocument.getElementById('preview-root'))}
     </div>
     {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
