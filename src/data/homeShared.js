@@ -9,6 +9,10 @@ export const defaultHomeShared={
       {id:'gallery',href:'/gallery',label:'크리에이티브 갤러리'},
       {id:'about',href:'/about',label:'JT 소개'},
     ],
+    shortcuts:[
+      {id:'account',href:'/account',label:'로그인 / 마이페이지'},
+      {id:'admin',href:'/admin',label:'관리자'},
+    ],
   },
   footer:{
     brand:'JT WITH',href:'/',description:'당신의 일상에 작은 가능성을 더합니다.',
@@ -31,9 +35,13 @@ export function createHomeSharedStore(){
     subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);},
     updateSection:(section,patch)=>set({...value,[section]:{...value[section],...patch}}),
     updateFieldStyle:(id,patch)=>set({...value,fieldStyles:{...value.fieldStyles,[id]:{...value.fieldStyles?.[id],...patch}}}),
+    updateStylePatch:patch=>set({...value,...patch}),
     updateLink:(section,id,patch)=>{
-      const key=section==='header'?'nav':'links';
-      set({...value,[section]:{...value[section],[key]:value[section][key].map(link=>link.id===id?{...link,...patch}:link)}});
+      if(id==='admin' && Object.hasOwn(patch,'href') && patch.href!=='/admin') patch={...patch,href:'/admin'};
+      const shortcuts=value.header.shortcuts || defaultHomeShared.header.shortcuts;
+      const key=section==='header'?(shortcuts.some(link=>link.id===id)?'shortcuts':'nav'):'links';
+      const links=value[section][key] || shortcuts;
+      set({...value,[section]:{...value[section],[key]:links.map(link=>link.id===id?{...link,...patch}:link)}});
     },
     addFooterLink:afterId=>{
       const links=[...value.footer.links],index=links.findIndex(link=>link.id===afterId);

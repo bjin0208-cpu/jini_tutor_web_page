@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import JTWith from './JTWith';
-import { createHomeHeroStore, defaultHomeHero } from '../data/homeHero';
+import { createHomeHeroStore } from '../data/homeHero';
 import { createHomeCategoryStore } from '../data/homeCategories';
 import { createHomeProgramStore } from '../data/homePrograms';
 import { createHomeBrandStore } from '../data/homeBrand';
 import { createHomeSharedStore } from '../data/homeShared';
+import { createHomeSectionsStore } from '../data/homeSections';
 import './home-visual-preview.css';
 
 const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'], ['/account', '로그인 / 마이페이지'], ['/admin', '관리자']];
@@ -41,6 +42,10 @@ function linkLabelNode(link) {
   const nodes = container ? Array.from(container.childNodes).filter(node => node.nodeType === Node.TEXT_NODE) : [];
   return nodes.find(node => node.textContent.trim()) || nodes[0];
 }
+function linkLabelText(link) {
+  if(link.matches('.jt-logo,.jt-footer-logo')) return linkLabelNode(link)?.textContent.trim() || '';
+  return link.textContent.trim();
+}
 
 export default function HomeVisualPreview({ active = true, onDirtyChange = noAction, onExit = noAction }) {
   const heroStore = useRef(null);
@@ -53,7 +58,10 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   if (!brandStore.current) brandStore.current = createHomeBrandStore();
   const sharedStore = useRef(null);
   if (!sharedStore.current) sharedStore.current = createHomeSharedStore();
+  const sectionsStore = useRef(null);
+  if (!sectionsStore.current) sectionsStore.current = createHomeSectionsStore();
   const [viewport, setViewport] = useState('desktop');
+  const [styleScope, setStyleScope] = useState('common');
   const [revision, setRevision] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [mode, setMode] = useState('edit');
@@ -161,7 +169,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); frameDocument?.defaultView?.removeEventListener('scroll', update, true); };
   }, [anchor, selected?.kind, viewport, fullscreen, frameDocument, active]);
 
-  function reset() { resetting.current = true; heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); setSelected(null); setCard(null); setCards([]); setHiddenSections([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
+  function reset() { resetting.current = true; heroStore.current.reset(); categoryStore.current.reset(); programStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setCard(null); setCards([]); setHiddenSections([]); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {
     if (!frameDocument) return;
     const items = [...frameDocument.querySelectorAll('.jt-explore-grid > .jt-explore-card, .jt-featured-grid > .jt-featured-card')];
@@ -217,7 +225,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
         return;
       }
       setLinkValue(link.getAttribute('href') || '');
-      setLinkText(linkLabelNode(link)?.textContent.trim() || '');
+      setLinkText(linkLabelText(link));
       setSelected({ kind: 'link', element: link });
       return;
     }
@@ -237,6 +245,8 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     if(programId && programField) programStore.current.update(programId,{[programField]:readHeroText(element)});
     const brandField=element.dataset.brandField;
     if(brandField) brandStore.current.update({[brandField]:readHeroText(element)});
+    const sectionField=element.dataset.sectionField,sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
+    if(sectionId && sectionField) sectionsStore.current.update(sectionId,{[sectionField]:readHeroText(element)});
     const sharedField=element.dataset.sharedField;
     if(sharedField==='footer-description') sharedStore.current.updateSection('footer',{description:readHeroText(element)});
     if(sharedField==='footer-copyright') sharedStore.current.updateSection('footer',{copyright:readHeroText(element)});
@@ -359,9 +369,14 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   function styleCard(property, value) {
     if (!card) return;
     const targets = applyAllCards ? card.parentElement.querySelectorAll(card.classList.contains('jt-explore-card') ? '.jt-explore-card' : '.jt-featured-card') : [card];
-    targets.forEach(item => { if(item.dataset.categoryId) {const entry=categoryStore.current.getSnapshot().find(x=>x.id===item.dataset.categoryId); categoryStore.current.update(item.dataset.categoryId,{cardStyle:{...entry.cardStyle,[property]:value}});} else if(item.dataset.programId) {const entry=programStore.current.getSnapshot().find(x=>x.id===item.dataset.programId);programStore.current.update(item.dataset.programId,{cardStyle:{...entry.cardStyle,[property]:value}});} else item.style[property] = value; });
+    targets.forEach(item => { if(item.dataset.categoryId) {const entry=categoryStore.current.getSnapshot().find(x=>x.id===item.dataset.categoryId); categoryStore.current.update(item.dataset.categoryId,scopedFlatPatch(entry,{[property]:value},'cardStyle','deviceCardStyles'));} else if(item.dataset.programId) {const entry=programStore.current.getSnapshot().find(x=>x.id===item.dataset.programId);programStore.current.update(item.dataset.programId,scopedFlatPatch(entry,{[property]:value},'cardStyle','deviceCardStyles'));} else item.style[property] = value; });
   }
   function resetCardStyle() {
+    if(styleScope!=='common') {
+      const targets=applyAllCards?card.parentElement.querySelectorAll(card.classList.contains('jt-explore-card')?'.jt-explore-card':'.jt-featured-card'):[card];
+      targets.forEach(element=>{const store=element.dataset.categoryId?categoryStore.current:programStore.current;const id=element.dataset.categoryId || element.dataset.programId;const item=store.getSnapshot().find(entry=>entry.id===id);store.update(id,{deviceCardStyles:{...item.deviceCardStyles,[styleScope]:{}}});});
+      return;
+    }
     ['backgroundColor','borderColor','borderWidth','borderRadius','boxShadow'].forEach(property => styleCard(property, ''));
   }
   function footerMenu(action) {
@@ -381,29 +396,90 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
     const sibling=action==='up'?link.previousElementSibling:link.nextElementSibling;
     if(sibling) { if(action==='up') list.insertBefore(link,sibling); else list.insertBefore(sibling,link); }
   }
-  const setHeroStyle = (field, property, value) => {
-    const styles = heroStore.current.getSnapshot().styles || defaultHomeHero.styles;
-    heroStore.current.update({styles:{...styles,[field]:{...styles[field],[property]:value}}});
+  const scopedGroupPatch=(item,field,patch,commonKey,deviceKey)=>{
+    if(styleScope==='common') return {[commonKey]:{...item[commonKey],[field]:{...item[commonKey]?.[field],...patch}}};
+    return {[deviceKey]:{...item[deviceKey],[styleScope]:{...item[deviceKey]?.[styleScope],[field]:{...item[deviceKey]?.[styleScope]?.[field],...patch}}}};
   };
+  const scopedFlatPatch=(item,patch,commonKey,deviceKey)=>{
+    if(styleScope==='common') return {[commonKey]:{...item[commonKey],...patch}};
+    return {[deviceKey]:{...item[deviceKey],[styleScope]:{...item[deviceKey]?.[styleScope],...patch}}};
+  };
+  const setGridGap=(property,value)=>{
+    for(const id of ['categories','programs']){
+      const section=sectionsStore.current.getSnapshot()[id];
+      const key=styleScope==='common'?'gridStyle':'deviceGridStyles';
+      const styles=styleScope==='common'?{...section[key]}:{...section[key]?.[styleScope]};
+      if(value==='') delete styles[property]; else styles[property]=`${value}px`;
+      sectionsStore.current.update(id,styleScope==='common'?{[key]:styles}:{[key]:{...section[key],[styleScope]:styles}});
+    }
+  };
+  const setHeroStyles = (field,patch) => {
+    const hero=heroStore.current.getSnapshot();
+    heroStore.current.update(scopedGroupPatch(hero,field,patch,'styles','deviceStyles'));
+  };
+  const setHeroStyle = (field,property,value)=>setHeroStyles(field,{[property]:value});
   const setCategoryImageStyle = (element, patch) => {
     const id=element.closest('[data-category-id]')?.dataset.categoryId;
     if (!id) return false;
     const item=categoryStore.current.getSnapshot().find(entry=>entry.id===id);
-    categoryStore.current.update(id,{fieldStyles:{...item.fieldStyles,image:{...item.fieldStyles?.image,...patch}}});
+    categoryStore.current.update(id,scopedGroupPatch(item,'image',patch,'fieldStyles','deviceFieldStyles'));
     return true;
   };
   const setProgramStyle = (id,field,patch) => {
     const item=programStore.current.getSnapshot().find(entry=>entry.id===id);
     if (!item) return;
-    programStore.current.update(id,{fieldStyles:{...item.fieldStyles,[field]:{...item.fieldStyles?.[field],...patch}}});
+    programStore.current.update(id,scopedGroupPatch(item,field,patch,'fieldStyles','deviceFieldStyles'));
   };
-  const setBrandStyle = (field,patch)=>{const styles=brandStore.current.getSnapshot().styles;brandStore.current.update({styles:{...styles,[field]:{...styles?.[field],...patch}}});};
-  const format = (property, value) => { if (selected?.kind === 'text') { const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = anchor.dataset.heroField; const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=anchor.dataset.categoryField; const programId=anchor.closest('[data-program-id]')?.dataset.programId; const programField=anchor.dataset.programField; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,{fieldStyles:{...item.fieldStyles,[categoryField]:{...item.fieldStyles?.[categoryField],[cssProperty]:value}}});} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(anchor.dataset.brandField) setBrandStyle(anchor.dataset.brandField,{[cssProperty]:value}); else if(anchor.dataset.sharedStyle) sharedStore.current.updateFieldStyle(anchor.dataset.sharedStyle,{[cssProperty]:value}); else anchor.style.setProperty(cssProperty, value, 'important'); anchor.focus(); } };
+  const setBrandStyle = (field,patch)=>{const item=brandStore.current.getSnapshot();brandStore.current.update(scopedGroupPatch(item,field,patch,'styles','deviceStyles'));};
+  const setSectionBackground = (element,value)=>{
+    if(element.dataset.brandId) {const item=brandStore.current.getSnapshot();brandStore.current.update(scopedFlatPatch(item,{background:value},'sectionStyle','deviceSectionStyles'));}
+    else if(element.dataset.sectionId) {const id=element.dataset.sectionId,item=sectionsStore.current.getSnapshot()[id];sectionsStore.current.update(id,scopedFlatPatch(item,{background:value},'sectionStyle','deviceSectionStyles'));}
+    else if(element.dataset.sharedSection==='footer') {const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',scopedFlatPatch(item,{background:value},'sectionStyle','deviceSectionStyles'));}
+    else element.style.background=value;
+  };
+  const setFooterTheme = patch=>{
+    const item=sharedStore.current.getSnapshot().footer;
+    if(styleScope==='common') sharedStore.current.updateSection('footer',patch);
+    else sharedStore.current.updateSection('footer',{deviceTheme:{...item.deviceTheme,[styleScope]:{...item.deviceTheme?.[styleScope],...patch}}});
+  };
+  const clearDeviceGroup=(item,key,field)=>{
+    const buckets={...item[key]}, group={...buckets[styleScope]};
+    delete group[field];
+    buckets[styleScope]=group;
+    return {[key]:buckets};
+  };
+  const clearSelectedDeviceStyle=()=>{
+    if(styleScope==='common' || !anchor)return;
+    const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId;
+    const programId=anchor.closest('[data-program-id]')?.dataset.programId;
+    if(card?.dataset.categoryId || (categoryId && selected.kind==='card')) {
+      const id=card?.dataset.categoryId || categoryId,item=categoryStore.current.getSnapshot().find(x=>x.id===id);
+      categoryStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[styleScope]:{}}});return;
+    }
+    if(card?.dataset.programId || (programId && selected.kind==='card')) {
+      const id=card?.dataset.programId || programId,item=programStore.current.getSnapshot().find(x=>x.id===id);
+      programStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[styleScope]:{}}});return;
+    }
+    if(categoryId){const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);const field=anchor.dataset.categoryField || (anchor.matches('img')?'image':null);if(field)categoryStore.current.update(categoryId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
+    if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=anchor.dataset.programField || (anchor.matches('img')?'image':anchor.matches('.jt-featured-link')?'link':null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
+    const heroField=anchor.dataset.heroField || (anchor.matches('.jt-hero-feature-image')?'image':anchor.dataset.heroButton?'button-'+anchor.dataset.heroButton:null);
+    if(heroField){heroStore.current.update(clearDeviceGroup(heroStore.current.getSnapshot(),'deviceStyles',heroField));return;}
+    const brandField=anchor.dataset.brandField || (anchor.dataset.brandStyle==='button'?'button':null);
+    if(brandField){brandStore.current.update(clearDeviceGroup(brandStore.current.getSnapshot(),'deviceStyles',brandField));return;}
+    if(anchor.dataset.brandId){const item=brandStore.current.getSnapshot();brandStore.current.update({deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
+    const sectionId=anchor.closest('[data-section-id]')?.dataset.sectionId;
+    if(sectionId){const item=sectionsStore.current.getSnapshot()[sectionId],field=anchor.dataset.sectionField;if(field)sectionsStore.current.update(sectionId,clearDeviceGroup(item,'deviceStyles',field));else sectionsStore.current.update(sectionId,{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}}});return;}
+    if(anchor.dataset.sharedSection==='footer'){const item=sharedStore.current.getSnapshot().footer;sharedStore.current.updateSection('footer',{deviceSectionStyles:{...item.deviceSectionStyles,[styleScope]:{}},deviceTheme:{...item.deviceTheme,[styleScope]:{}}});return;}
+    if(anchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(clearDeviceGroup(sharedStore.current.getSnapshot(),'deviceFieldStyles',anchor.dataset.sharedStyle));
+  };
+  const canResetDeviceStyle=!!anchor && (selected.kind==='card' || !!anchor.dataset.heroField || !!anchor.dataset.heroButton || anchor.matches('.jt-hero-feature-image') || !!anchor.dataset.categoryField || !!anchor.dataset.programField || !!anchor.closest('[data-category-id], [data-program-id]') || !!anchor.dataset.brandField || !!anchor.dataset.brandId || !!anchor.dataset.brandStyle || !!anchor.dataset.sectionField || !!anchor.dataset.sectionId || !!anchor.dataset.sharedStyle || anchor.dataset.sharedSection==='footer');
+  const format = (property, value) => { if (selected?.kind === 'text') { const cssProperty = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`); const field = anchor.dataset.heroField; const categoryId=anchor.closest('[data-category-id]')?.dataset.categoryId; const categoryField=anchor.dataset.categoryField; const programId=anchor.closest('[data-program-id]')?.dataset.programId; const programField=anchor.dataset.programField; const sectionId=anchor.closest('[data-section-id]')?.dataset.sectionId; if (field) setHeroStyle(field, cssProperty, value); else if(categoryId && categoryField) {const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);categoryStore.current.update(categoryId,scopedGroupPatch(item,categoryField,{[cssProperty]:value},'fieldStyles','deviceFieldStyles'));} else if(programId && programField) setProgramStyle(programId,programField,{[cssProperty]:value}); else if(anchor.dataset.brandField) setBrandStyle(anchor.dataset.brandField,{[cssProperty]:value}); else if(sectionId && anchor.dataset.sectionField) {const item=sectionsStore.current.getSnapshot()[sectionId];sectionsStore.current.update(sectionId,scopedGroupPatch(item,anchor.dataset.sectionField,{[cssProperty]:value},'styles','deviceStyles'));} else if(anchor.dataset.sharedStyle) sharedStore.current.updateStylePatch(scopedGroupPatch(sharedStore.current.getSnapshot(),anchor.dataset.sharedStyle,{[cssProperty]:value},'fieldStyles','deviceFieldStyles')); else anchor.style.setProperty(cssProperty, value, 'important'); anchor.focus(); } };
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
     <div className="home-visual-toolbar">
       {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); }}>{label}</button>)}
+      <label>스타일 적용 <select value={styleScope} onChange={e=>{const value=e.target.value,section=sectionsStore.current.getSnapshot().categories,grid=value==='common'?section.gridStyle:section.deviceGridStyles?.[value];setGapX(grid?.columnGap?.replace('px','') || '');setGapY(grid?.rowGap?.replace('px','') || '');setStyleScope(value);if(value!=='common'){setSelected(null);setViewport(value);}}}><option value="common">모든 기기</option><option value="desktop">PC만</option><option value="tablet">태블릿만</option><option value="mobile">모바일만</option></select></label>
       <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>편집 모드</button>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) anchor.contentEditable='false'; setSelected(null); setMode('preview'); }}>미리보기 모드</button>
       <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '기존 화면으로' : '전체화면'}</button>
@@ -413,17 +489,17 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
       <button type="button" onClick={() => heroStore.current.update({backgroundImage:null})}>배경 이미지 초기화</button>
       <button type="button" onClick={() => addCard('.jt-explore-grid')}>카테고리 추가</button>
       <button type="button" onClick={() => addCard('.jt-featured-grid')}>프로그램 추가</button>
-      <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = value === '' ? '' : `${value}px`; }); }} /></label>
-      <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.rowGap = value === '' ? '' : `${value}px`; }); }} /></label>
-      <button type="button" onClick={() => { setGapX(''); setGapY(''); frameDocument?.querySelectorAll('.jt-explore-grid,.jt-featured-grid').forEach(grid => { grid.style.columnGap = ''; grid.style.rowGap = ''; }); }}>간격 기본값</button>
+      <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('columnGap',value); }} /></label>
+      <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('rowGap',value); }} /></label>
+      <button type="button" onClick={() => { setGapX(''); setGapY(''); setGridGap('columnGap','');setGridGap('rowGap',''); }}>간격 기본값</button>
     </div>
     {cards.some(item => item.hidden) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.hidden).map((item, index) => <button key={index} type="button" onClick={() => setVisibility(item.element, true)}>{item.name} 다시 표시</button>)}</div>}
-    {hiddenSections.length > 0 && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{hiddenSections.map((item,index)=><button key={index} type="button" onClick={()=>{if(item.dataset.brandId) brandStore.current.update({visible:true});else item.style.display='';setHiddenSections(items=>items.filter(value=>value!==item));}}>{item.querySelector('h2')?.textContent || '영역'} 다시 표시</button>)}</div>}
+    {hiddenSections.length > 0 && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{hiddenSections.map((item,index)=><button key={index} type="button" onClick={()=>{if(item.dataset.brandId) brandStore.current.update({visible:true});else if(item.dataset.sectionId) sectionsStore.current.update(item.dataset.sectionId,{visible:true});else item.style.display='';setHiddenSections(items=>items.filter(value=>value!==item));}}>{item.querySelector('h2')?.textContent || '영역'} 다시 표시</button>)}</div>}
     <p>{mode === 'edit' ? '저장·공개·버전 복원은 아직 연결되지 않았습니다. 버튼을 선택하면 링크를 설정할 수 있습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'}</p>
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onClickCapture={select} onInputCapture={event => { if (event.target.isContentEditable) onDirtyChange(true); }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <iframe ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => setFrameDocument(e.currentTarget.contentDocument)} style={{display:'block',width:sizes[viewport],height:800,border:0,margin:'0 auto'}} />
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path="/" onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={programStore.current} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} />, frameDocument.getElementById('preview-root'))}
     </div>
     {active && mode === 'edit' && selected && createPortal(<div ref={floating} onChangeCapture={() => onDirtyChange(true)} className="home-visual-floating" style={{ top: position.top, left: position.left, visibility: position.visible ? 'visible' : 'hidden' }} role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'text' && <>
@@ -434,10 +510,10 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
         <label>색상 <input type="color" value={color} onChange={e => { setColor(e.target.value); format('color', e.target.value); }} /></label>
         <label>정렬 <select defaultValue="" onChange={e => format('textAlign', e.target.value)}><option value="">기존</option><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
         <span>줄바꿈: Enter</span>
-        {anchor.closest('a') && <button type="button" onClick={() => { const link=anchor.closest('a'); commitText(anchor); setLinkValue(link.getAttribute('href') || ''); setLinkText(linkLabelNode(link)?.textContent.trim() || ''); setSelected({kind:'link',element:link,linkOnly:link!==anchor}); }}>링크 설정</button>}
+        {anchor.closest('a') && <button type="button" onClick={() => { const link=anchor.closest('a'); commitText(anchor); setLinkValue(link.getAttribute('href') || ''); setLinkText(linkLabelText(link)); setSelected({kind:'link',element:link,linkOnly:link!==anchor}); }}>링크 설정</button>}
       </>}
       {selected.kind === 'image' && <><strong>이미지</strong><button type="button" onClick={() => { backgroundPending.current = false; picker.current?.click(); }}>교체</button>
-        <label>크기 <input type="range" min="50" max="150" value={imageSize} onChange={e => { const value = Number(e.target.value); setImageSize(value); const programId=anchor.closest('[data-program-id]')?.dataset.programId; if (anchor.matches('.jt-hero-feature-image')) { const styles=heroStore.current.getSnapshot().styles || defaultHomeHero.styles; heroStore.current.update({styles:{...styles,image:{...styles.image,width:`${value}%`,'max-width':'100%'}}}); } else if(programId) setProgramStyle(programId,'image',{width:`${value}%`,'max-width':'100%'}); else if(!setCategoryImageStyle(anchor,{width:`${value}%`,'max-width':'100%'})) { anchor.style.width = `${value}%`; anchor.style.maxWidth = '100%'; } }} /> {imageSize}%</label>
+        <label>크기 <input type="range" min="50" max="150" value={imageSize} onChange={e => { const value = Number(e.target.value); setImageSize(value); const programId=anchor.closest('[data-program-id]')?.dataset.programId; if (anchor.matches('.jt-hero-feature-image')) setHeroStyles('image',{width:`${value}%`,'max-width':'100%'}); else if(programId) setProgramStyle(programId,'image',{width:`${value}%`,'max-width':'100%'}); else if(!setCategoryImageStyle(anchor,{width:`${value}%`,'max-width':'100%'})) { anchor.style.width = `${value}%`; anchor.style.maxWidth = '100%'; } }} /> {imageSize}%</label>
         <button type="button" onClick={() => { const value = anchor.style.visibility === 'hidden' ? 'visible' : 'hidden'; const programId=anchor.closest('[data-program-id]')?.dataset.programId; if (anchor.matches('.jt-hero-feature-image')) setHeroStyle('image','visibility',value); else if(programId) setProgramStyle(programId,'image',{visibility:value}); else if(!setCategoryImageStyle(anchor,{visibility:value})) anchor.style.visibility = value; }}>표시/숨김</button>
         <button type="button" onClick={() => { const original = originals.current.get(anchor); if (original) { if (anchor.matches('.jt-hero-feature-image')) { const hero=heroStore.current.getSnapshot(); heroStore.current.update({image:{...hero.image,src:original.src},styles:{...hero.styles,image:{}}}); } else if(anchor.closest('[data-category-id]')) { const id=anchor.closest('[data-category-id]').dataset.categoryId; const item=categoryStore.current.getSnapshot().find(entry=>entry.id===id); categoryStore.current.update(id,{image:original.src,fieldStyles:{...item.fieldStyles,image:{}}}); } else if(anchor.closest('[data-program-id]')) { const wrapper=anchor.closest('.jt-featured-icon'); const id=anchor.closest('[data-program-id]').dataset.programId; const item=programStore.current.getSnapshot().find(entry=>entry.id===id);programStore.current.update(id,{iconUrl:original.src,fieldStyles:{...item.fieldStyles,image:{}}}); if(!original.src) setSelected({kind:'placeholder',element:wrapper}); } else { anchor.setAttribute('src', original.src); Object.assign(anchor.style, { width: original.width, maxWidth: original.maxWidth, visibility: original.visibility }); } setImageSize(100); } }}>초기화</button></>}
       {selected.kind === 'placeholder' && <><strong>프로그램 이미지</strong><button type="button" onClick={() => { backgroundPending.current = false; picker.current?.click(); }}>이미지 선택</button></>}
@@ -446,14 +522,15 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
         <label>주소 <input value={linkValue} onChange={e => setLinkValue(e.target.value)} placeholder="https:// 또는 내부 주소" /></label>
         <button type="button" onClick={() => setLinkValue('')}>링크 해제</button><button type="button" onClick={changeLink}>변경사항 적용</button>
         <button type="button" onClick={() => { const value = linkValue.trim(); if (!value || !validUrl(value)) { window.alert('테스트할 올바른 주소를 입력하세요.'); return; } window.open(value, '_blank', 'noopener,noreferrer'); }}>새 탭에서 연결 테스트</button></>}
-      {selected.kind === 'link' && anchor.matches('.jt-primary,.jt-secondary,.jt-featured-link') && <><label>버튼 배경 <input type="color" defaultValue="#6a3b99" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'background-color':e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'background-color':e.target.value});else anchor.style.backgroundColor=e.target.value;}} /></label><label>버튼 글자색 <input type="color" defaultValue="#ffffff" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{color:e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{color:e.target.value});else anchor.style.setProperty('color',e.target.value,'important');}} /></label><label>버튼 둥글기 <input type="number" min="0" max="60" onChange={e=>{const value=`${Math.max(0,Math.min(60,Number(e.target.value)))}px`;const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'border-radius':value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'border-radius':value});else anchor.style.borderRadius=value;}} /></label></>}
+      {selected.kind === 'link' && anchor.matches('.jt-primary,.jt-secondary,.jt-featured-link') && <><label>버튼 배경 <input type="color" defaultValue="#6a3b99" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'background-color':e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'background-color':e.target.value});else if(anchor.dataset.heroButton) setHeroStyles('button-'+anchor.dataset.heroButton,{'background-color':e.target.value});else anchor.style.backgroundColor=e.target.value;}} /></label><label>버튼 글자색 <input type="color" defaultValue="#ffffff" onChange={e=>{const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{color:e.target.value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{color:e.target.value});else if(anchor.dataset.heroButton) setHeroStyles('button-'+anchor.dataset.heroButton,{color:e.target.value});else anchor.style.setProperty('color',e.target.value,'important');}} /></label><label>버튼 둥글기 <input type="number" min="0" max="60" onChange={e=>{const value=`${Math.max(0,Math.min(60,Number(e.target.value)))}px`;const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id) setProgramStyle(id,'link',{'border-radius':value});else if(anchor.dataset.brandStyle==='button') setBrandStyle('button',{'border-radius':value});else if(anchor.dataset.heroButton) setHeroStyles('button-'+anchor.dataset.heroButton,{'border-radius':value});else anchor.style.borderRadius=value;}} /></label></>}
       {selected.kind === 'link' && anchor.closest('.jt-footer-links') && <><button type="button" onClick={() => footerMenu('add')}>메뉴 추가</button><button type="button" onClick={() => footerMenu('up')}>메뉴 앞으로</button><button type="button" onClick={() => footerMenu('down')}>메뉴 뒤로</button><button type="button" onClick={() => footerMenu('delete')}>메뉴 삭제</button></>}
-      {selected.kind === 'section' && <><strong>영역 디자인</strong><label>배경색 <input type="color" defaultValue="#f6f1fb" onChange={e => { if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{...brandStore.current.getSnapshot().sectionStyle,background:e.target.value}});else if(anchor.dataset.sharedSection==='footer') sharedStore.current.updateSection('footer',{sectionStyle:{...sharedStore.current.getSnapshot().footer.sectionStyle,background:e.target.value}});else anchor.style.background = e.target.value; }} /></label>
-        {anchor.matches('.jt-footer') && <><label>글자색 <input type="color" defaultValue="#333333" onChange={e => { if(anchor.dataset.sharedSection==='footer') sharedStore.current.updateSection('footer',{textColor:e.target.value});else {anchor.style.color=e.target.value; anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.setProperty('color',e.target.value,'important'));} }} /></label><label>구분선 <input type="color" defaultValue="#c8addb" onChange={e => {if(anchor.dataset.sharedSection==='footer')sharedStore.current.updateSection('footer',{lineColor:e.target.value});else anchor.style.borderTop=`1px solid ${e.target.value}`;}} /></label></>}
-        {!anchor.matches('.jt-footer') && <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({visible:false});else anchor.style.display='none';setHiddenSections(items=>[...items,anchor]);setSelected(null);}}>영역 숨기기</button>}
-        <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{}});else if(anchor.dataset.sharedSection==='footer')sharedStore.current.updateSection('footer',{sectionStyle:{},textColor:null,lineColor:null});else {anchor.style.background='';anchor.style.color='';anchor.style.borderTop='';anchor.style.opacity='';if(anchor.matches('.jt-footer')) anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.removeProperty('color'));}}}>영역 기본 디자인</button></>}
+      {selected.kind === 'section' && <><strong>영역 디자인</strong><label>배경색 <input type="color" defaultValue="#f6f1fb" onChange={e => setSectionBackground(anchor,e.target.value)} /></label>
+        {anchor.matches('.jt-footer') && <><label>글자색 <input type="color" defaultValue="#333333" onChange={e => { if(anchor.dataset.sharedSection==='footer') setFooterTheme({textColor:e.target.value});else {anchor.style.color=e.target.value; anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.setProperty('color',e.target.value,'important'));} }} /></label><label>구분선 <input type="color" defaultValue="#c8addb" onChange={e => {if(anchor.dataset.sharedSection==='footer')setFooterTheme({lineColor:e.target.value});else anchor.style.borderTop=`1px solid ${e.target.value}`;}} /></label></>}
+        {!anchor.matches('.jt-footer') && <button type="button" onClick={() => {if(anchor.dataset.brandId) brandStore.current.update({visible:false});else if(anchor.dataset.sectionId) sectionsStore.current.update(anchor.dataset.sectionId,{visible:false});else anchor.style.display='none';setHiddenSections(items=>[...items,anchor]);setSelected(null);}}>영역 숨기기</button>}
+        <button type="button" onClick={() => {if(styleScope!=='common' && (anchor.dataset.brandId || anchor.dataset.sectionId || anchor.dataset.sharedSection==='footer')) clearSelectedDeviceStyle();else if(anchor.dataset.brandId) brandStore.current.update({sectionStyle:{}});else if(anchor.dataset.sectionId)sectionsStore.current.update(anchor.dataset.sectionId,{sectionStyle:{}});else if(anchor.dataset.sharedSection==='footer')sharedStore.current.updateSection('footer',{sectionStyle:{},textColor:null,lineColor:null});else {anchor.style.background='';anchor.style.color='';anchor.style.borderTop='';anchor.style.opacity='';if(anchor.matches('.jt-footer')) anchor.querySelectorAll('a,p,small,span').forEach(item=>item.style.removeProperty('color'));}}}>영역 기본 디자인</button></>}
       {card && <>{card.matches('a') && <button type="button" onClick={() => {setLinkValue(card.getAttribute('href') || '');setLinkText('');setCard(null);setSelected({kind:'link',element:card,linkOnly:true});}}>카드 링크 설정</button>}<button type="button" onClick={() => moveCard(-1)}>카드 앞으로</button><button type="button" onClick={() => moveCard(1)}>카드 뒤로</button><button type="button" onClick={() => setVisibility(card, false)}>카드 숨기기</button><button type="button" onClick={() => addCard(card.closest('.jt-explore-grid') ? '.jt-explore-grid' : '.jt-featured-grid', card)}>카드 복제</button><button type="button" onClick={deleteCard}>카드 삭제</button></>}
       {card && <><label><input type="checkbox" checked={applyAllCards} onChange={e=>setApplyAllCards(e.target.checked)} /> 같은 종류 전체</label><label>카드 배경 <input type="color" defaultValue="#ffffff" onChange={e=>styleCard('backgroundColor',e.target.value)} /></label><label>테두리 색상 <input type="color" defaultValue="#c8addb" onChange={e=>styleCard('borderColor',e.target.value)} /></label><label>테두리 두께 <input type="number" min="0" max="8" defaultValue="2" onChange={e=>styleCard('borderWidth',`${Math.max(0,Math.min(8,Number(e.target.value)))}px`)} /></label><label>둥글기 <input type="number" min="0" max="60" defaultValue="16" onChange={e=>styleCard('borderRadius',`${Math.max(0,Math.min(60,Number(e.target.value)))}px`)} /></label><label>그림자 <input type="range" min="0" max="40" defaultValue="0" onChange={e=>styleCard('boxShadow',Number(e.target.value)?`0 8px ${e.target.value}px rgba(70,35,100,.2)`:'none')} /></label><button type="button" onClick={resetCardStyle}>카드 기본 디자인</button></>}
+      {styleScope!=='common' && canResetDeviceStyle && <button type="button" onClick={clearSelectedDeviceStyle}>이 기기 설정을 공통값으로</button>}
       <button type="button" onClick={() => {if(selected.kind==='text') commitText(anchor);setSelected(null);}}>닫기</button>
     </div>, document.body)}
   </section>;

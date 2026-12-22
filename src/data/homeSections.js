@@ -1,0 +1,15 @@
+export const defaultHomeSections={
+  categories:{title:'당신의 관심이 머무는 곳',description:'배움부터 창작까지, 관심 있는 이야기를 골라보세요.',visible:true,styles:{},sectionStyle:{}},
+  programs:{title:'상상을 일상 속 도구로 만들어요.',description:'일상의 작은 불편함과 새로운 아이디어에서 시작된 JT WITH의 프로그램을 만나보세요.',visible:true,styles:{},sectionStyle:{}},
+};
+export function createHomeSectionsStore(){
+  let value=structuredClone(defaultHomeSections);
+  const listeners=new Set();
+  const set=next=>{value=next;listeners.forEach(listener=>listener());};
+  return {
+    getSnapshot:()=>value,
+    subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);},
+    update:(id,patch)=>set({...value,[id]:{...value[id],...patch}}),
+    reset:()=>set(structuredClone(defaultHomeSections)),
+  };
+}
