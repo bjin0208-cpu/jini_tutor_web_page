@@ -224,3 +224,7 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 :root:is([data-jt-font="noto-serif-kr"],[data-jt-font="nanum-gothic"]) .jt-featured-status{font-weight:700}
 @media(max-width:1599px){.jt-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.jt-featured-grid{grid-template-columns:minmax(0,1fr)}.jt-featured-heading h2{font-size:2rem}.jt-featured-heading p{font-size:1.25rem}}
+
+/* Enlarge the selected hero artwork by giving its column more room, without overlap. */
+@media (min-width:761px){.jt-hero[data-hero-expanded="true"]{grid-template-columns:minmax(0,var(--hero-copy-fr)) minmax(0,var(--hero-scene-fr))}}
+@media (max-width:760px){.jt-hero[data-hero-expanded="true"] .jt-hero-scene{width:calc(100% + var(--hero-scene-extra));margin-inline:var(--hero-scene-offset)}}

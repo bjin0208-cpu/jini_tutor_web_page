@@ -41,8 +41,8 @@ export function normalizeHeroImageStyle(style) {
   if (!style || !style.scale || (style['--editor-image-scale'] && style.scale === '1' && (!style['clip-path'] || style['clip-path'] === 'none'))) return style;
   const factor = Number.parseFloat(style.scale);
   if (!Number.isFinite(factor) || factor <= 0) return style;
-  const bounded = Math.min(1.13, Math.max(0.5, factor));
-  return {...style, '--editor-image-scale':String(bounded), width:`${(bounded * 88).toFixed(2)}%`, 'max-width':'100%', scale:'1', 'clip-path':'none'};
+  const bounded = Math.min(1.2, Math.max(0.5, factor));
+  return {...style, '--editor-image-scale':String(bounded), width:`${Math.min(100,bounded * 88).toFixed(2)}%`, 'max-width':'100%', scale:'1', 'clip-path':'none'};
 }
 
 // Set selected properties globally or for one device. Global application clears
@@ -65,3 +65,6 @@ export function patchScopedFlat(item, patch, commonKey, deviceKey, scope) {
   }));
   return {[commonKey]:{...item[commonKey],...patch},[deviceKey]:overrides};
 }
+
+// Presence is based on persisted override keys, not the last interaction or history.
+export const hasStyleOverride=(styles,keys)=>Array.isArray(keys) && keys.some(key=>Object.hasOwn(styles || {},key));

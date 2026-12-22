@@ -5,7 +5,7 @@ import { createHomeProgramStore, defaultHomePrograms } from '../src/data/homePro
 import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js';
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
-import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle, patchScopedGroup, patchScopedFlat } from '../src/data/responsiveStyles.js';
+import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle, patchScopedGroup, patchScopedFlat, hasStyleOverride } from '../src/data/responsiveStyles.js';
 import { richTextHtml } from '../src/data/richText.js';
 import { createHomeHeroStore } from '../src/data/homeHero.js';
 import { createEditorHistory } from '../src/data/editorHistory.js';
@@ -105,7 +105,7 @@ test('resetting an image removes image overrides without changing other styles',
 test('legacy hero scaling is rendered within its column without cropping',()=>{
   const old={scale:'1.5','clip-path':'inset(16.6667%)',visibility:'visible'};
   const normalized=normalizeHeroImageStyle(old);
-  assert.equal(normalized.width,'99.44%');
+  assert.equal(normalized.width,'100.00%');
   assert.equal(normalized.scale,'1');
   assert.equal(normalized['clip-path'],'none');
   assert.equal(normalized.visibility,'visible');
@@ -143,4 +143,14 @@ test('history restores independent data, groups slider steps and clears redo aft
   assert.equal(hero.getSnapshot().styles.image.scale,undefined);
   history.redo();assert.equal(hero.getSnapshot().styles.image.scale,'1.2');
   history.dispose();
+});
+
+
+test('restore availability follows the selected device override rather than edit history',()=>{
+  const devices={desktop:{title:{color:'red'}},mobile:{title:{fontSize:'25px'}}};
+  assert.equal(hasStyleOverride(devices.desktop.title,['color']),true);
+  assert.equal(hasStyleOverride(devices.mobile.title,['color']),false);
+  assert.equal(hasStyleOverride(devices.mobile.title,['fontSize']),true);
+  assert.equal(hasStyleOverride({},['color']),false);
+  assert.equal(hasStyleOverride(devices.desktop.title,null),false);
 });
