@@ -558,25 +558,66 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
 
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`} onPointerDownCapture={e=>{if(e.target?.type!=='range')historyGroup.current=null;}}>
     <p>로컬 시험 화면입니다. 문구나 이미지를 눌러 수정하세요. 변경 내용은 저장되거나 공개되지 않습니다.</p>
-    <div className="home-visual-toolbar">
-      <button type="button" disabled={!historyStatus.canUndo} onClick={()=>navigateHistory('undo')}>실행 취소 ↶</button>
-      <button type="button" disabled={!historyStatus.canRedo} onClick={()=>navigateHistory('redo')}>다시 실행 ↷</button>
-      {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); setStyleScope(value); }}>{label}</button>)}
-      <label>스타일 적용 <select value={styleScope} onChange={e=>{const value=e.target.value,section=sectionsStore.current.getSnapshot().categories,grid=value==='common'?section.gridStyle:section.deviceGridStyles?.[value];setGapX(grid?.columnGap?.replace('px','') || '');setGapY(grid?.rowGap?.replace('px','') || '');setStyleScope(value);if(value!=='common'){setSelected(null);setViewport(value);}}}><option value="common">모든 기기에 적용</option><option value="desktop">PC만</option><option value="tablet">태블릿만</option><option value="mobile">모바일만</option></select></label>
-      <button type="button" disabled={!canResetDeviceStyle || !hasSelectedOverride} title={canResetDeviceStyle && hasSelectedOverride ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]}의 ${currentStyleName} 개별 설정만 해제합니다.` : effectiveStyleKeys?.length ? '선택한 항목에 이 기기의 개별 설정이 없습니다.' : '요소를 선택한 뒤 되돌릴 스타일 항목을 선택하세요.'} onClick={() => {clearSelectedDeviceStyle(); if(selected?.kind==='image') requestAnimationFrame(()=>setImageSize(Math.round((Number.parseFloat(anchor.style.getPropertyValue('--editor-image-scale') || anchor.style.getPropertyValue('scale')) || 1)*100)));}}>공통 스타일로 되돌리기</button><small>{effectiveStyleKeys?.length ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]} ${currentStyleName}만 복귀` : '요소와 스타일 항목을 선택하세요'}</small>
-      <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>편집 모드</button>
-      <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>미리보기 모드</button>
-      <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '기존 화면으로' : '전체화면'}</button>
-      {testFrame && <button type="button" onClick={() => { if(anchor?.isContentEditable) commitText(anchor); flushPendingText(); setSelected(null); setFrameDocument(null); setFrameGeneration(value=>value+1); }}>시험: 프레임 재생성</button>}
-      <button type="button" onClick={onExit}>편집 종료</button>
-      <button type="button" onClick={reset}>전체 편집 취소</button>
-      <button type="button" onClick={() => { backgroundPending.current = true; picker.current?.click(); }}>배경 이미지 교체</button>
-      <button type="button" onClick={() => heroStore.current.update({backgroundImage:null})}>배경 이미지 초기화</button>
-      <button type="button" onClick={() => addCard('.jt-explore-grid')}>카테고리 추가</button>
-      <button type="button" onClick={() => addCard('.jt-featured-grid')}>프로그램 추가</button>
-      <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('columnGap',value); }} /></label>
-      <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('rowGap',value); }} /></label>
-      <button type="button" onClick={() => { setGapX(''); setGapY(''); setGridGap('columnGap','');setGridGap('rowGap',''); }}>간격 기본값</button>
+    <div className="home-visual-toolbar home-visual-controls">
+      <div className="home-visual-control-group " role="group" aria-label="작업 이력">
+        <span className="home-visual-group-title">작업 이력</span>
+        <div className="home-visual-group-actions">
+        <button type="button" disabled={!historyStatus.canUndo} onClick={()=>navigateHistory('undo')}>실행 취소 ↶</button>
+        <button type="button" disabled={!historyStatus.canRedo} onClick={()=>navigateHistory('redo')}>다시 실행 ↷</button>
+        </div>
+      </div>
+      <div className="home-visual-control-group " role="group" aria-label="기기 설정">
+        <span className="home-visual-group-title">기기 설정</span>
+        <div className="home-visual-group-actions">
+        {[['desktop', 'PC'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([value, label]) => <button key={value} type="button" aria-pressed={viewport === value} onClick={() => { setSelected(null); setViewport(value); setStyleScope(value); }}>{label}</button>)}
+        </div>
+      </div>
+      <div className="home-visual-control-group home-visual-style-group" role="group" aria-label="스타일 설정">
+        <span className="home-visual-group-title">스타일 설정</span>
+        <div className="home-visual-group-actions">
+        <label>스타일 적용 <select value={styleScope} onChange={e=>{const value=e.target.value,section=sectionsStore.current.getSnapshot().categories,grid=value==='common'?section.gridStyle:section.deviceGridStyles?.[value];setGapX(grid?.columnGap?.replace('px','') || '');setGapY(grid?.rowGap?.replace('px','') || '');setStyleScope(value);if(value!=='common'){setSelected(null);setViewport(value);}}}><option value="common">모든 기기에 적용</option><option value="desktop">PC만</option><option value="tablet">태블릿만</option><option value="mobile">모바일만</option></select></label>
+        <button type="button" disabled={!canResetDeviceStyle || !hasSelectedOverride} title={canResetDeviceStyle && hasSelectedOverride ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]}의 ${currentStyleName} 개별 설정만 해제합니다.` : effectiveStyleKeys?.length ? '선택한 항목에 이 기기의 개별 설정이 없습니다.' : '요소를 선택한 뒤 되돌릴 스타일 항목을 선택하세요.'} onClick={() => {clearSelectedDeviceStyle(); if(selected?.kind==='image') requestAnimationFrame(()=>setImageSize(Math.round((Number.parseFloat(anchor.style.getPropertyValue('--editor-image-scale') || anchor.style.getPropertyValue('scale')) || 1)*100)));}}>공통 스타일로 되돌리기</button>
+        </div>
+        <small>{effectiveStyleKeys?.length ? `${({desktop:'PC',tablet:'태블릿',mobile:'모바일'})[deviceScope]} ${currentStyleName}만 복귀` : '요소와 스타일 항목을 선택하세요'}</small>
+      </div>
+      <div className="home-visual-control-group " role="group" aria-label="콘텐츠 추가">
+        <span className="home-visual-group-title">콘텐츠 추가</span>
+        <div className="home-visual-group-actions">
+        <button type="button" onClick={() => addCard('.jt-explore-grid')}>카테고리 추가</button>
+        <button type="button" onClick={() => addCard('.jt-featured-grid')}>프로그램 추가</button>
+        </div>
+      </div>
+      <details className="home-visual-control-group home-visual-disclosure">
+        <summary>배경 설정</summary>
+        <div className="home-visual-group-actions">
+        <button type="button" onClick={() => { backgroundPending.current = true; picker.current?.click(); }}>배경 이미지 교체</button>
+        <button type="button" onClick={() => heroStore.current.update({backgroundImage:null})}>배경 이미지 초기화</button>
+        </div>
+      </details>
+      <details className="home-visual-control-group home-visual-disclosure">
+        <summary>배치 설정</summary>
+        <div className="home-visual-group-actions">
+        <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('columnGap',value); }} /></label>
+        <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('rowGap',value); }} /></label>
+        <button type="button" onClick={() => { setGapX(''); setGapY(''); setGridGap('columnGap','');setGridGap('rowGap',''); }}>간격 기본값</button>
+        </div>
+      </details>
+      <div className="home-visual-control-group " role="group" aria-label="화면 확인">
+        <span className="home-visual-group-title">화면 확인</span>
+        <div className="home-visual-group-actions">
+        <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>편집 모드</button>
+        <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>미리보기 모드</button>
+        <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '기존 화면으로' : '전체화면'}</button>
+        {testFrame && <button type="button" onClick={() => { if(anchor?.isContentEditable) commitText(anchor); flushPendingText(); setSelected(null); setFrameDocument(null); setFrameGeneration(value=>value+1); }}>시험: 프레임 재생성</button>}
+        </div>
+      </div>
+      <div className="home-visual-control-group home-visual-exit-group" role="group" aria-label="작업 종료">
+        <span className="home-visual-group-title">작업 종료</span>
+        <div className="home-visual-group-actions">
+        <button type="button" onClick={onExit}>편집 종료</button>
+        <button type="button" className="home-visual-cancel" onClick={reset}>전체 편집 취소</button>
+        </div>
+      </div>
     </div>
     {cards.some(item => item.visible === false) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.visible === false).map(item => <button key={item.id} type="button" onClick={() => (item.kind === 'category' ? categoryStore.current : programStore.current).update(item.id,{visible:true})}>{Array.isArray(item.title || item.name) ? (item.title || item.name).map(run=>run.text || '').join('') : (item.title || item.name)} 다시 표시</button>)}</div>}
     {(brand.visible === false || Object.values(sections).some(item=>item.visible === false)) && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{Object.entries(sections).filter(([,item])=>item.visible === false).map(([id,item])=><button key={id} type="button" onClick={()=>sectionsStore.current.update(id,{visible:true})}>{Array.isArray(item.title)?item.title.map(run=>run.text || '').join(''):item.title} 다시 표시</button>)}{brand.visible === false && <button type="button" onClick={()=>brandStore.current.update({visible:true})}>브랜드 소개 다시 표시</button>}</div>}
