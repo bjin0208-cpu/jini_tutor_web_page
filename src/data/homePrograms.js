@@ -1,0 +1,38 @@
+export const defaultHomePrograms = [
+  {id:'jini-luckybox',name:'지니 럭키박스',description:'강의와 행사에 재미를 더하는 참여형 게임 프로그램',status:null,iconUrl:null},
+  {id:'scene-gyeol',name:'씬결',description:'쉽고 편리한 영상 편집 프로그램',status:null,iconUrl:null},
+  {id:'jini-tts',name:'JINI TTS',description:'AI 음성 생성 프로그램',status:null,iconUrl:null},
+  {id:'autoflow',name:'AUTOFLOW',description:'정리수납 업무 관리 및 자동화 프로그램',status:null,iconUrl:null},
+];
+
+export function createHomeProgramStore() {
+  let items=structuredClone(defaultHomePrograms);
+  const listeners=new Set();
+  const set=next=>{items=next;listeners.forEach(listener=>listener());};
+  return {
+    getSnapshot:()=>items,
+    subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);},
+    update:(id,patch)=>set(items.map(item=>item.id===id?{...item,...patch}:item)),
+    add:sourceId=>{
+      const source=items.find(item=>item.id===sourceId)||defaultHomePrograms[0];
+      const copy=structuredClone(source);
+      copy.id=crypto.randomUUID();
+      copy.visible=true;
+      if (!sourceId) {copy.name='새 카드 제목';copy.description='설명을 입력하세요.';}
+      // The link belongs to the original program, so copies retain its target.
+      copy.href=source.href ?? `/apps#${source.id}`;
+      set([...items,copy]);
+      return copy.id;
+    },
+    remove:id=>set(items.filter(item=>item.id!==id)),
+    move:(id,targetId,after=false)=>{
+      const item=items.find(entry=>entry.id===id);
+      if(!item||id===targetId||!items.some(entry=>entry.id===targetId)) return;
+      const next=items.filter(entry=>entry.id!==id);
+      const index=next.findIndex(entry=>entry.id===targetId);
+      next.splice(index+(after?1:0),0,item);
+      set(next);
+    },
+    reset:()=>set(structuredClone(defaultHomePrograms)),
+  };
+}
