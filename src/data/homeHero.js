@@ -19,6 +19,7 @@ export function createHomeHeroStore() {
     getSnapshot: () => value,
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
     update: patch => { value = { ...value, ...patch }; listeners.forEach(listener => listener()); },
+    restore: snapshot => { value = structuredClone(snapshot); listeners.forEach(listener => listener()); },
     reset: () => { value = structuredClone(defaultHomeHero); listeners.forEach(listener => listener()); },
   };
 }

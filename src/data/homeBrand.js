@@ -14,6 +14,7 @@ export function createHomeBrandStore(){
     getSnapshot:()=>value,
     subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);},
     update:patch=>set({...value,...patch}),
+    restore:snapshot=>set(structuredClone(snapshot)),
     reset:()=>set(structuredClone(defaultHomeBrand)),
   };
 }

@@ -7,6 +7,8 @@ import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
 import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle, patchScopedGroup, patchScopedFlat } from '../src/data/responsiveStyles.js';
 import { richTextHtml } from '../src/data/richText.js';
+import { createHomeHeroStore } from '../src/data/homeHero.js';
+import { createEditorHistory } from '../src/data/editorHistory.js';
 
 test('category copies have distinct IDs and independent data through hide, move and removal',()=>{
   const store=createHomeCategoryStore(),original=store.getSnapshot()[0].id;
@@ -122,4 +124,23 @@ test('global application clears only matching overrides, device changes leave ot
   assert.equal(all.deviceStyles.mobile.title.color,undefined);assert.equal(all.deviceStyles.mobile.title.fontSize,'25px');
   const flat=patchScopedFlat({cardStyle:{borderWidth:'2px'},deviceCardStyles:{mobile:{borderWidth:'5px',borderRadius:'9px'}}},{borderWidth:'3px'},'cardStyle','deviceCardStyles','common');
   assert.deepEqual(flat.deviceCardStyles.mobile,{borderRadius:'9px'});
+});
+
+
+test('history restores independent data, groups slider steps and clears redo after a new edit',async()=>{
+  const hero=createHomeHeroStore(),categories=createHomeCategoryStore();let group=null, clock=0;
+  const history=createEditorHistory({hero,categories},{group:()=>group,now:()=>clock});
+  assert.deepEqual(history.status(),{canUndo:false,canRedo:false});
+  const id=categories.add(); await Promise.resolve();
+  categories.update(id,{title:'변경',image:'blob:test'});await Promise.resolve();
+  categories.remove(id);await Promise.resolve();
+  assert.equal(history.undo(),true);assert.equal(categories.getSnapshot().find(x=>x.id===id).image,'blob:test');
+  assert.equal(history.undo(),true);assert.equal(categories.getSnapshot().find(x=>x.id===id).title,'새 카드 제목');
+  assert.equal(history.redo(),true);assert.equal(categories.getSnapshot().find(x=>x.id===id).title,'변경');
+  group='slider';clock=100;hero.update({styles:{image:{scale:'1.1'}}});await Promise.resolve();
+  clock=300;hero.update({styles:{image:{scale:'1.2'}}});await Promise.resolve();
+  assert.equal(history.status().canRedo,false);history.undo();
+  assert.equal(hero.getSnapshot().styles.image.scale,undefined);
+  history.redo();assert.equal(hero.getSnapshot().styles.image.scale,'1.2');
+  history.dispose();
 });

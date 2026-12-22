@@ -10,6 +10,7 @@ export function createHomeSectionsStore(){
     getSnapshot:()=>value,
     subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);},
     update:(id,patch)=>set({...value,[id]:{...value[id],...patch}}),
+    restore:snapshot=>set(structuredClone(snapshot)),
     reset:()=>set(structuredClone(defaultHomeSections)),
   };
 }

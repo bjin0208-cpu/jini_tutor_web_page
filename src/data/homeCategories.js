@@ -31,6 +31,7 @@ export function createHomeCategoryStore() {
       next.splice(index + (after ? 1 : 0), 0, item);
       set(next);
     },
+    restore: snapshot => set(structuredClone(snapshot)),
     reset: () => set(structuredClone(defaultHomeCategories)),
   };
 }

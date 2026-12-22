@@ -55,6 +55,7 @@ export function createHomeSharedStore(){
       [links[index],links[next]]=[links[next],links[index]];
       set({...value,footer:{...value.footer,links}});
     },
+    restore:snapshot=>set(structuredClone(snapshot)),
     reset:()=>set(structuredClone(defaultHomeShared)),
   };
 }
