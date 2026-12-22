@@ -69,7 +69,7 @@ function elementSelector(element) {
   return [selector,...path].join(' > ');
 }
 
-export default function HomeVisualPreview({ active = true, onDirtyChange = noAction, onExit = noAction }) {
+export default function HomeVisualPreview({ active = true, activationKey = 0, onDirtyChange = noAction, onExit = noAction }) {
   const heroStore = useRef(null);
   if (!heroStore.current) heroStore.current = createHomeHeroStore();
   const categoryStore = useRef(null);
@@ -88,6 +88,7 @@ export default function HomeVisualPreview({ active = true, onDirtyChange = noAct
   const [frameGeneration, setFrameGeneration] = useState(0);
   const testFrame = import.meta.env.DEV && new URLSearchParams(window.location.search).has('editorFrameTest');
   const [fullscreen, setFullscreen] = useState(true);
+  useEffect(() => { if (active) setFullscreen(true); }, [active, activationKey]);
   const [previewSize, setPreviewSize] = useState({width: 0, height: 0});
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
   const [panelTarget, setPanelTarget] = useState(null);

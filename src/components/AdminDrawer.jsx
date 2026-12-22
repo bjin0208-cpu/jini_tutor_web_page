@@ -5,6 +5,7 @@ import HomeVisualPreview from './HomeVisualPreview';
 export default function AdminDrawer({ courses, setCourses, reviews, setReviews, accessAvailable = true, onClose }) {
   const [activeTab, setActiveTab] = useState('courses'); // courses, reviews, orders
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editorActivation, setEditorActivation] = useState(0);
   const [editorDirty, setEditorDirty] = useState(false);
   const confirmEditorExit = () => !editorDirty || window.confirm('편집 내용을 저장하지 않았습니다. 종료하면 작업 내용이 사라질 수 있습니다. 종료할까요?');
   const closeEditor = () => { if (!confirmEditorExit()) return; setEditorOpen(false); setEditorDirty(false); setActiveTab('courses'); };
@@ -144,7 +145,7 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
 
         {/* Tab Selector */}
         <div className="flex flex-wrap gap-2 border-b border-indigo-500/20 pb-3 font-mono text-xs">
-          <button type="button" onClick={() => { setEditorOpen(true); setActiveTab('home-preview'); }} className={`px-3 py-2 rounded-xl ${activeTab === 'home-preview' ? 'bg-indigo-600 text-white' : 'bg-indigo-950/40 text-slate-400'}`}>메인 화면 관리 (시험)</button>
+          <button type="button" onClick={() => { setEditorOpen(true); setEditorActivation(value => value + 1); setActiveTab('home-preview'); }} className={`px-3 py-2 rounded-xl ${activeTab === 'home-preview' ? 'bg-indigo-600 text-white' : 'bg-indigo-950/40 text-slate-400'}`}>메인 화면 관리 (시험)</button>
           <button
             onClick={() => setActiveTab('courses')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 ${
@@ -179,7 +180,7 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
           </button>
         </div>
 
-        {editorOpen && <div hidden={activeTab !== 'home-preview'}><HomeVisualPreview active={activeTab === 'home-preview' && accessAvailable} onDirtyChange={setEditorDirty} onExit={closeEditor} /></div>}
+        {editorOpen && <div hidden={activeTab !== 'home-preview'}><HomeVisualPreview active={activeTab === 'home-preview' && accessAvailable} activationKey={editorActivation} onDirtyChange={setEditorDirty} onExit={closeEditor} /></div>}
         {/* Courses CRUD Tab */}
         {activeTab === 'courses' && (
           <div className="space-y-6">
