@@ -34,3 +34,13 @@ export function clearStyleField(item, commonKey, deviceKey, field) {
   }));
   return {[commonKey]:common, [deviceKey]:devices};
 }
+
+// Earlier local drafts used scale and clip-path for the hero as for card images.
+// Render those settings inside the hero column without cropping or overflow.
+export function normalizeHeroImageStyle(style) {
+  if (!style || !style.scale || (style['--editor-image-scale'] && style.scale === '1' && (!style['clip-path'] || style['clip-path'] === 'none'))) return style;
+  const factor = Number.parseFloat(style.scale);
+  if (!Number.isFinite(factor) || factor <= 0) return style;
+  const bounded = Math.min(1.13, Math.max(0.5, factor));
+  return {...style, '--editor-image-scale':String(bounded), width:`${(bounded * 88).toFixed(2)}%`, 'max-width':'100%', scale:'1', 'clip-path':'none'};
+}

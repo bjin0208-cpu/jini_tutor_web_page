@@ -5,7 +5,7 @@ import { createHomeProgramStore, defaultHomePrograms } from '../src/data/homePro
 import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js';
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
-import { clearStyleField, resolveStyleGroups, resolvedFieldStyles } from '../src/data/responsiveStyles.js';
+import { clearStyleField, resolveStyleGroups, resolvedFieldStyles, normalizeHeroImageStyle } from '../src/data/responsiveStyles.js';
 import { richTextHtml } from '../src/data/richText.js';
 
 test('category copies have distinct IDs and independent data through hide, move and removal',()=>{
@@ -97,4 +97,16 @@ test('resetting an image removes image overrides without changing other styles',
   const result=clearStyleField(item,'fieldStyles','deviceFieldStyles','image');
   assert.deepEqual(result,{fieldStyles:{title:{color:'red'}},deviceFieldStyles:{mobile:{title:{color:'blue'}},desktop:{}}});
   assert.deepEqual(item.fieldStyles.image,{width:'90%'});
+});
+
+
+test('legacy hero scaling is rendered within its column without cropping',()=>{
+  const old={scale:'1.5','clip-path':'inset(16.6667%)',visibility:'visible'};
+  const normalized=normalizeHeroImageStyle(old);
+  assert.equal(normalized.width,'99.44%');
+  assert.equal(normalized.scale,'1');
+  assert.equal(normalized['clip-path'],'none');
+  assert.equal(normalized.visibility,'visible');
+  assert.equal(old.scale,'1.5');
+  assert.equal(normalizeHeroImageStyle({...old,'--editor-image-scale':'1.1'})['clip-path'],'none');
 });

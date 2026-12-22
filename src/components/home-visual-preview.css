@@ -26,3 +26,5 @@
 .home-visual-toolbar select{border:1px solid #b8a3cf;border-radius:5px;padding:6px}
 .home-visual-toolbar label{color:#fff}
 .home-visual-floating small{color:#241b31;line-height:1.4}
+
+.home-visual-toolbar button:disabled{background:#554d60;color:#e0dce5;border-color:#8f849a;cursor:not-allowed}

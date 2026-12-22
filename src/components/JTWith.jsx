@@ -6,7 +6,7 @@ import { defaultHomeCategories } from '../data/homeCategories';
 import { defaultHomePrograms } from '../data/homePrograms';
 import { defaultHomeBrand } from '../data/homeBrand';
 import { defaultHomeShared } from '../data/homeShared';
-import { usePreviewDevice, resolvedFieldStyles, resolveStyleGroups } from '../data/responsiveStyles';
+import { usePreviewDevice, resolvedFieldStyles, resolveStyleGroups, normalizeHeroImageStyle } from '../data/responsiveStyles';
 import { defaultHomeSections } from '../data/homeSections';
 import { richTextHtml } from '../data/richText';
 
@@ -65,7 +65,7 @@ function HomeHero({ heroStore }) {
   const hero = useSyncExternalStore(heroStore?.subscribe || noHeroSubscription, heroStore?.getSnapshot || getDefaultHero, getDefaultHero);
   const root = useRef(null);
   const device=usePreviewDevice(root);
-  const styles=useMemo(()=>resolveStyleGroups(hero.styles || defaultHomeHero.styles,hero.deviceStyles,device),[hero.styles,hero.deviceStyles,device]);
+  const styles=useMemo(()=>{const result=resolveStyleGroups(hero.styles || defaultHomeHero.styles,hero.deviceStyles,device);return {...result,image:normalizeHeroImageStyle(result.image)};},[hero.styles,hero.deviceStyles,device]);
   const previousStyles = useRef({});
   useLayoutEffect(() => {
     for (const field of ['overline', 'title', 'description', 'image', 'button-primary', 'button-secondary']) {
