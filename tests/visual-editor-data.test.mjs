@@ -26,11 +26,11 @@ test('category copies have distinct IDs and independent data through hide, move 
   assert.deepEqual(store.getSnapshot(),defaultHomeCategories);
 });
 
-test('program copy retains its target without sharing its original ID',()=>{
+test('program copy has its own default detail target and distinct ID',()=>{
   const store=createHomeProgramStore(),original=store.getSnapshot()[0].id;
   const copy=store.add(original);
   assert.notEqual(copy,original);
-  assert.equal(store.getSnapshot().find(item=>item.id===copy).href,'/apps#jini-luckybox');
+  assert.equal(store.getSnapshot().find(item=>item.id===copy).href,undefined);
   store.update(copy,{name:'별도 프로그램'});
   assert.equal(store.getSnapshot()[0].name,defaultHomePrograms[0].name);
   store.remove(copy);

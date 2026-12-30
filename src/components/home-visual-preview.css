@@ -94,3 +94,5 @@
 .home-visual-fullscreen .home-visual-preview{flex:1;min-height:0;overflow:hidden}
 .home-visual-frame-stage{margin:0 auto;overflow:hidden}
 @media(max-width:900px){.home-visual-fullscreen>.home-visual-workspace{display:flex;flex-direction:column}.home-visual-fullscreen .home-visual-sidebar.is-open{position:fixed;top:12px;left:12px;max-height:calc(100vh - 24px);height:auto}.home-visual-fullscreen .home-visual-sidebar.is-closed{flex:none}.home-visual-fullscreen .home-visual-workspace-main{flex:1;min-height:0}}
+
+.program-editor-fields{display:grid;gap:12px}.program-editor-fields label{display:grid;gap:6px}.program-editor-fields input,.program-editor-fields select,.program-editor-fields textarea{width:100%;min-width:0;box-sizing:border-box;font:inherit}.program-editor-fields textarea{resize:vertical}.program-editor-fields details{display:grid;gap:10px}.program-editor-fields details label{margin-top:10px}

@@ -19,8 +19,9 @@ export function createHomeProgramStore() {
       copy.id=crypto.randomUUID();
       copy.visible=true;
       if (!sourceId) {copy.name='새 카드 제목';copy.description='설명을 입력하세요.';}
-      // The link belongs to the original program, so copies retain its target.
-      if (sourceId) copy.href=source.href ?? `/apps#${source.id}`; else delete copy.href;
+      // New cards and default-link clones resolve to their own detail page.
+      // Explicit custom links are preserved when duplicating.
+      if (!sourceId || source.href == null) delete copy.href;
       set([...items,copy]);
       return copy.id;
     },
