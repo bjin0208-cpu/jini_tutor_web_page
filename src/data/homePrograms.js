@@ -5,6 +5,9 @@ export const defaultHomePrograms = [
   {id:'autoflow',name:'AUTOFLOW',category:'업무 자동화',description:'정리수납 업무 관리 및 자동화 프로그램',status:null,iconUrl:null},
 ];
 
+export function orderHomePrograms(items) {
+  return items.map((item,index)=>({item,index})).sort((a,b)=>(a.item.homeOrder ?? a.index)-(b.item.homeOrder ?? b.index) || a.index-b.index).map(({item})=>item);
+}
 export function createHomeProgramStore() {
   let items=structuredClone(defaultHomePrograms);
   const listeners=new Set();
@@ -33,6 +36,14 @@ export function createHomeProgramStore() {
       const index=next.findIndex(entry=>entry.id===targetId);
       next.splice(index+(after?1:0),0,item);
       set(next);
+    },
+    moveHome:(id,targetId,after=false)=>{
+      const ordered=orderHomePrograms(items), item=ordered.find(entry=>entry.id===id);
+      if(!item || id===targetId || !ordered.some(entry=>entry.id===targetId)) return;
+      const next=ordered.filter(entry=>entry.id!==id), index=next.findIndex(entry=>entry.id===targetId);
+      next.splice(index+(after?1:0),0,item);
+      const positions=new Map(next.map((entry,i)=>[entry.id,i]));
+      set(items.map(entry=>({...entry,homeOrder:positions.get(entry.id)})));
     },
     restore:snapshot=>set(structuredClone(snapshot)),
     reset:()=>set(structuredClone(defaultHomePrograms)),
