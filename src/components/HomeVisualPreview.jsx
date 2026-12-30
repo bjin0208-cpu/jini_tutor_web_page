@@ -116,6 +116,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const brand = useSyncExternalStore(brandStore.current.subscribe, brandStore.current.getSnapshot);
   const sections = useSyncExternalStore(sectionsStore.current.subscribe, sectionsStore.current.getSnapshot);
   const managedProgram = programs.find(item => item.id === managedId) || programs[0];
+  const isHomePage = editorPage === '/';
+  const isCatalogPage = editorPage === '/apps';
+  const isDetailPage = editorPage.startsWith('/apps/');
   const plainText = value => Array.isArray(value) ? value.map(run => run.break ? '\n' : run.text || '').join('') : value || '';
   const cards = [...categories.map(item => ({...item, kind:'category'})), ...programs.map(item => ({...item, kind:'program'}))];
   const [gapX, setGapX] = useState('');
@@ -643,8 +646,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   if (!draftReady) return <section className="home-visual-editor home-visual-fullscreen"><p role="status">로컬 임시 저장본을 확인하는 중입니다.</p></section>;
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`} onPointerDownCapture={e=>{if(e.target?.type!=='range')historyGroup.current=null;}}>
     <p>로컬 시험 화면입니다. 변경 내용은 이 기기에만 저장되며 공개되지 않습니다.</p>
+    <div className="home-visual-page-bar">
+      <label className="home-visual-page-label">편집할 페이지 <select aria-label="편집 대상 페이지" value={editorPage} onChange={e=>{if(anchor?.isContentEditable)commitText(anchor);flushPendingText();setSelected(null);const page=e.target.value;if(page.startsWith('/apps/'))setManagedId(decodeURIComponent(page.slice(6)));setEditorPage(page);}}><option value="/">메인 홈페이지</option><option value="/apps">앱 &amp; 프로그램 목록</option>{programs.map(item=><option key={item.id} value={'/apps/'+encodeURIComponent(item.id)}>{plainText(item.name)} 상세</option>)}</select></label>
+    </div>
     <div className="home-visual-toolbar home-visual-management" role="toolbar" aria-label="화면 관리">
-      <label>편집 페이지 <select aria-label="편집 대상 페이지" value={editorPage} onChange={e=>{if(anchor?.isContentEditable)commitText(anchor);flushPendingText();setSelected(null);const page=e.target.value;if(page.startsWith('/apps/'))setManagedId(decodeURIComponent(page.slice(6)));setEditorPage(page);}}><option value="/">메인 홈페이지</option><option value="/apps">앱 &amp; 프로그램 목록</option>{programs.map(item=><option key={item.id} value={'/apps/'+encodeURIComponent(item.id)}>{plainText(item.name)} 상세</option>)}</select></label>
       <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>✎ 편집 모드</button>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>◉ 미리보기</button>
       <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '↙ 기존 화면' : '↗ 전체화면'}</button>
@@ -684,32 +689,36 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
         {!selected && <p>편집 화면에서 요소를 선택하면 해당 설정이 나타납니다.</p>}
         <div ref={setPanelTarget} />
       </div>
-      <div className="home-visual-control-group " role="group" aria-label="콘텐츠 추가">
+      {isHomePage && <div className="home-visual-control-group " role="group" aria-label="콘텐츠 추가">
         <span className="home-visual-group-title">＋ 콘텐츠 추가</span>
         <div className="home-visual-group-actions">
         <button type="button" onClick={() => addCard('.jt-explore-grid')}>카테고리 추가</button>
         <button type="button" onClick={() => addCard('.jt-featured-grid')}>프로그램 추가</button>
         </div>
-      </div>
-      <details className="home-visual-control-group home-visual-disclosure">
-        <summary>▣ 앱 &amp; 프로그램 관리</summary>
+      </div>}
+      {isHomePage && managedProgram && <div className="home-visual-control-group program-editor-fields" role="group" aria-label="메인 대표 프로그램 관리">
+        <span className="home-visual-group-title">▣ 메인 대표 프로그램</span>
+        <label>대표 프로그램 선택 <select aria-label="메인 대표 프로그램 선택" value={managedProgram.id} onChange={e=>setManagedId(e.target.value)}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}</option>)}</select></label>
+            <label><input type="checkbox" checked={managedProgram.homeVisible!==false} onChange={e=>programStore.current.update(managedProgram.id,{homeVisible:e.target.checked})}/> 메인 대표 프로그램에 표시</label>
+            <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!orderHomePrograms(programs)[orderHomePrograms(programs).findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const ordered=orderHomePrograms(programs),target=ordered[ordered.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.moveHome(managedProgram.id,target.id,direction>0);}}>{direction<0?'메인에서 앞으로':'메인에서 뒤로'}</button>)}</div>
+      </div>}
+      {!isHomePage && <div className="home-visual-control-group" role="group" aria-label={isCatalogPage ? '프로그램 목록 관리' : '프로그램 상세 관리'}>
+        <span className="home-visual-group-title">{isCatalogPage ? '▣ 프로그램 목록 관리' : `▣ ${plainText(managedProgram?.name)} 상세 관리`}</span>
         <div className="program-editor-fields">
-          <details><summary>프로그램 카테고리 관리</summary>
+          {isCatalogPage && <details><summary>프로그램 카테고리 관리</summary>
             <p>기존 프로그램의 분야와 연결되며 삭제 시 프로그램은 삭제되지 않습니다.</p>
             {(sections.programs.catalogCategories ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}))).map((category,index,all)=><div key={category.id} className="program-detail-element"><label>분야 이름<input value={category.name} onChange={e=>{const name=e.target.value;sectionsStore.current.update('programs',{catalogCategories:all.map(item=>item.id===category.id?{...item,name,aliases:[...new Set([...(item.aliases || []),item.name])]}:item)});}}/></label><div className="home-visual-group-actions"><button type="button" disabled={index===0} onClick={()=>sectionsStore.current.update('programs',{catalogCategories:shift(all,category.id,-1)})}>앞으로</button><button type="button" disabled={index===all.length-1} onClick={()=>sectionsStore.current.update('programs',{catalogCategories:shift(all,category.id,1)})}>뒤로</button><button type="button" onClick={()=>{if(window.confirm('이 분야를 목록에서 삭제할까요? 프로그램은 유지됩니다.'))sectionsStore.current.update('programs',{catalogCategories:all.filter(item=>item.id!==category.id)});}}>삭제</button></div></div>)}
             <button type="button" onClick={()=>{const all=sections.programs.catalogCategories ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}));sectionsStore.current.update('programs',{catalogCategories:[...all,{id:crypto.randomUUID(),name:'새 분야',aliases:[]}]});}}>분야 추가</button>
-          </details>
-          <label>관리할 프로그램 <select aria-label="관리할 프로그램" value={managedProgram?.id || ''} onChange={e=>{const id=e.target.value;setManagedId(id);if(editorPage.startsWith('/apps/')){flushPendingText();setSelected(null);setEditorPage('/apps/'+encodeURIComponent(id));}}}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}{item.visible===false?' (숨김)':''}</option>)}</select></label>
-          <div className="home-visual-group-actions"><button type="button" onClick={()=>{const id=programStore.current.add();setManagedId(id);setEditorPage('/apps/'+encodeURIComponent(id));}}>추가</button><button type="button" disabled={!managedProgram} onClick={()=>{const id=programStore.current.add(managedProgram.id);setManagedId(id);setEditorPage('/apps/'+encodeURIComponent(id));}}>복제</button><button type="button" disabled={!managedProgram} onClick={()=>managedProgram && programStore.current.update(managedProgram.id,{visible:managedProgram.visible===false})}>{managedProgram?.visible===false?'다시 표시':'숨기기'}</button><button type="button" disabled={!managedProgram} onClick={()=>{if(managedProgram && window.confirm('이 프로그램을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.')){programStore.current.remove(managedProgram.id);setManagedId('');setEditorPage('/apps');}}}>삭제</button></div>
-          <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!managedProgram || !programs[programs.findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const target=programs[programs.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.move(managedProgram.id,target.id,direction>0);}}>{direction<0?'앞으로':'뒤로'}</button>)}</div>
+          </details>}
+          {isCatalogPage && <label>관리할 프로그램 <select aria-label="관리할 프로그램" value={managedProgram?.id || ''} onChange={e=>{const id=e.target.value;setManagedId(id);if(editorPage.startsWith('/apps/')){flushPendingText();setSelected(null);setEditorPage('/apps/'+encodeURIComponent(id));}}}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}{item.visible===false?' (숨김)':''}</option>)}</select></label>}
+          {isCatalogPage && <div className="home-visual-group-actions"><button type="button" onClick={()=>{const id=programStore.current.add();setManagedId(id);setEditorPage('/apps/'+encodeURIComponent(id));}}>추가</button><button type="button" disabled={!managedProgram} onClick={()=>{const id=programStore.current.add(managedProgram.id);setManagedId(id);setEditorPage('/apps/'+encodeURIComponent(id));}}>복제</button><button type="button" disabled={!managedProgram} onClick={()=>managedProgram && programStore.current.update(managedProgram.id,{visible:managedProgram.visible===false})}>{managedProgram?.visible===false?'다시 표시':'숨기기'}</button><button type="button" disabled={!managedProgram} onClick={()=>{if(managedProgram && window.confirm('이 프로그램을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.')){programStore.current.remove(managedProgram.id);setManagedId('');setEditorPage('/apps');}}}>삭제</button></div>}
+          {isCatalogPage && <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!managedProgram || !programs[programs.findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const target=programs[programs.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.move(managedProgram.id,target.id,direction>0);}}>{direction<0?'앞으로':'뒤로'}</button>)}</div>}
           {managedProgram && <>
-            <label><input type="checkbox" checked={managedProgram.homeVisible!==false} onChange={e=>programStore.current.update(managedProgram.id,{homeVisible:e.target.checked})}/> 메인 대표 프로그램에 표시</label>
-            <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!orderHomePrograms(programs)[orderHomePrograms(programs).findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const ordered=orderHomePrograms(programs),target=ordered[ordered.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.moveHome(managedProgram.id,target.id,direction>0);}}>{direction<0?'메인에서 앞으로':'메인에서 뒤로'}</button>)}</div>
             <button type="button" onClick={()=>{managedImageId.current=managedProgram.id;backgroundPending.current=false;picker.current?.click();}}>대표 이미지 선택</button>
-            {[['name','프로그램명'],['category','카테고리'],['description','간략한 소개'],['linkLabel','버튼 문구'],['href','메인 카드 연결 주소'],['catalogHref','목록 카드 연결 주소']].map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram[key] ?? (key==='category' ? defaultHomePrograms.find(item=>item.id===managedProgram.id)?.category : ''))} onChange={e=>programStore.current.update(managedProgram.id,{[key]:e.target.value})}/></label>)}
-            <label>이용 상태<select value={managedProgram.status || ''} onChange={e=>programStore.current.update(managedProgram.id,{status:e.target.value || null})}><option value="">확인 중</option><option value="development">개발 중</option><option value="beta">베타 테스트</option><option value="upcoming">출시 예정</option><option value="released">정식 출시</option></select></label>
-            <details><summary>상세 페이지 내용</summary>{[['overview','프로그램 소개'],['features','주요 기능'],['audience','추천 이용 대상'],['usage','사용 방법'],['pricing','이용 요금 및 라이선스'],['requirements','설치 환경'],['faq','FAQ']].map(([key,label])=><label key={key}>{label}<textarea rows="3" value={plainText(managedProgram.detail?.[key])} onChange={e=>updateLegacyDetail(managedProgram.id,key,e.target.value)}/></label>)}{[['videoUrl','소개 영상 주소'],['trialUrl','무료 체험 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input type="url" placeholder="https://" value={managedProgram.detail?.[key] || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}<small>미입력 또는 올바르지 않은 주소는 표시되지 않습니다.</small></details>
-            <details><summary>상세 페이지 구성 편집</summary>
+            {[['name','프로그램명'],['category','카테고리'],['description','간략한 소개'],['linkLabel','버튼 문구'],['catalogHref','목록 카드 연결 주소']].filter(([key])=>isCatalogPage || ['name','description'].includes(key)).map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram[key] ?? (key==='category' ? defaultHomePrograms.find(item=>item.id===managedProgram.id)?.category : ''))} onChange={e=>programStore.current.update(managedProgram.id,{[key]:e.target.value})}/></label>)}
+            {isCatalogPage && <label>이용 상태<select value={managedProgram.status || ''} onChange={e=>programStore.current.update(managedProgram.id,{status:e.target.value || null})}><option value="">확인 중</option><option value="development">개발 중</option><option value="beta">베타 테스트</option><option value="upcoming">출시 예정</option><option value="released">정식 출시</option></select></label>}
+            {isDetailPage && <details><summary>상세 페이지 내용</summary>{[['overview','프로그램 소개'],['features','주요 기능'],['audience','추천 이용 대상'],['usage','사용 방법'],['pricing','이용 요금 및 라이선스'],['requirements','설치 환경'],['faq','FAQ']].map(([key,label])=><label key={key}>{label}<textarea rows="3" value={plainText(managedProgram.detail?.[key])} onChange={e=>updateLegacyDetail(managedProgram.id,key,e.target.value)}/></label>)}{[['videoUrl','소개 영상 주소'],['trialUrl','무료 체험 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input type="url" placeholder="https://" value={managedProgram.detail?.[key] || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}<small>미입력 또는 올바르지 않은 주소는 표시되지 않습니다.</small></details>}
+            {isDetailPage && <details open><summary>상세 페이지 구성 편집</summary>
               <p>구성 영역과 항목은 이 프로그램에만 적용됩니다.</p>
               <button type="button" onClick={()=>updateDetails(managedProgram.id,items=>[...items,{id:crypto.randomUUID(),title:'새 영역',visible:true,hideWhenEmpty:false,elements:[]}])}>영역 추가</button>
               {detailSections(managedProgram).map((section,index)=><details key={section.id} className="program-detail-editor"><summary>{section.title || '제목 없음'}{section.visible===false?' (숨김)':''}</summary>
@@ -727,26 +736,26 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
                 </div>)}
                 <div className="home-visual-group-actions">{[['text','텍스트'],['image','이미지'],['video','영상'],['button','버튼'],['divider','구분선']].map(([type,label])=><button key={type} type="button" onClick={()=>updateDetails(managedProgram.id,items=>items.map(item=>item.id===section.id?{...item,elements:[...(item.elements || []),{id:crypto.randomUUID(),type,text:'',url:''}]}:item))}>{label} 추가</button>)}</div>
               </details>)}
-            </details>
-            <details><summary>기기별 목록 디자인</summary><small>위 스타일 적용 범위에서 기기를 선택하세요.</small><label>목록 열 수<select key={'columns-'+styleScope} defaultValue="" onChange={e=>{const section=sectionsStore.current.getSnapshot().programs;sectionsStore.current.update('programs',scopedFlatPatch(section,{gridTemplateColumns:e.target.value?'repeat('+e.target.value+', minmax(0, 1fr))':''},'catalogGridStyle','deviceCatalogGridStyles'));}}><option value="">기본 반응형</option><option value="1">1열</option><option value="2">2열</option><option value="3">3열</option><option value="4">4열</option></select></label><label>이미지 크기 (%)<input type="number" min="50" max="150" placeholder="100" onChange={e=>{const value=Number(e.target.value);if(value>=50&&value<=150)setProgramStyle(managedProgram.id,'image',{scale:String(value/100)});}}/></label><label>제목 크기 (px)<input type="number" min="18" max="80" onChange={e=>{const value=Number(e.target.value);if(value>=18&&value<=80)setProgramStyle(managedProgram.id,'name',{'font-size':value+'px'});}}/></label><label>카드 안쪽 여백 (px)<input type="number" min="0" max="80" onChange={e=>{const item=programStore.current.getSnapshot().find(x=>x.id===managedProgram.id),value=Number(e.target.value);if(item&&value>=0&&value<=80)programStore.current.update(item.id,scopedFlatPatch(item,{padding:value+'px'},'cardStyle','deviceCardStyles'));}}/></label></details>
+            </details>}
+            {isCatalogPage && <details><summary>기기별 목록 디자인</summary><small>위 스타일 적용 범위에서 기기를 선택하세요.</small><label>목록 열 수<select key={'columns-'+styleScope} defaultValue="" onChange={e=>{const section=sectionsStore.current.getSnapshot().programs;sectionsStore.current.update('programs',scopedFlatPatch(section,{gridTemplateColumns:e.target.value?'repeat('+e.target.value+', minmax(0, 1fr))':''},'catalogGridStyle','deviceCatalogGridStyles'));}}><option value="">기본 반응형</option><option value="1">1열</option><option value="2">2열</option><option value="3">3열</option><option value="4">4열</option></select></label><label>이미지 크기 (%)<input type="number" min="50" max="150" placeholder="100" onChange={e=>{const value=Number(e.target.value);if(value>=50&&value<=150)setProgramStyle(managedProgram.id,'image',{scale:String(value/100)});}}/></label><label>제목 크기 (px)<input type="number" min="18" max="80" onChange={e=>{const value=Number(e.target.value);if(value>=18&&value<=80)setProgramStyle(managedProgram.id,'name',{'font-size':value+'px'});}}/></label><label>카드 안쪽 여백 (px)<input type="number" min="0" max="80" onChange={e=>{const item=programStore.current.getSnapshot().find(x=>x.id===managedProgram.id),value=Number(e.target.value);if(item&&value>=0&&value<=80)programStore.current.update(item.id,scopedFlatPatch(item,{padding:value+'px'},'cardStyle','deviceCardStyles'));}}/></label></details>}
           </>}
         </div>
-      </details>
-      <details className="home-visual-control-group home-visual-disclosure">
+      </div>}
+      {isHomePage && <details className="home-visual-control-group home-visual-disclosure">
         <summary>▧ 배경 설정</summary>
         <div className="home-visual-group-actions">
         <button type="button" onClick={() => { managedImageId.current = null; backgroundPending.current = true; picker.current?.click(); }}>배경 이미지 교체</button>
         <button type="button" onClick={() => heroStore.current.update({backgroundImage:null})}>배경 이미지 초기화</button>
         </div>
-      </details>
-      <details className="home-visual-control-group home-visual-disclosure">
+      </details>}
+      {isHomePage && <details className="home-visual-control-group home-visual-disclosure">
         <summary>↔ 간격 설정</summary>
         <div className="home-visual-group-actions">
         <label>가로 간격(px) <input type="number" min="0" max="80" value={gapX} placeholder="기본" onChange={e => { const value=e.target.value; setGapX(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('columnGap',value); }} /></label>
         <label>세로 간격(px) <input type="number" min="0" max="80" value={gapY} placeholder="기본" onChange={e => { const value=e.target.value; setGapY(value); if (value === '' || (+value >= 0 && +value <= 80)) setGridGap('rowGap',value); }} /></label>
         <button type="button" onClick={() => { setGapX(''); setGapY(''); setGridGap('columnGap','');setGridGap('rowGap',''); }}>간격 기본값</button>
         </div>
-      </details>
+      </details>}
     </div>
     </aside>
     <div className="home-visual-workspace-main">
