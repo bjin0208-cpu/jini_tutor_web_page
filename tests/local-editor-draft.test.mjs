@@ -21,3 +21,15 @@ test('draft save and restore fail rather than silently lose an image', () => {
   assert.throws(() => packDraft({image:'blob:missing'}, new Map()));
   assert.throws(() => unpackDraft({version:1,snapshot:{image:{__jt_local_image__:'0'}},images:{}},new Map(),[]));
 });
+
+
+test('nested program sections retain multiple image references and device styles', async()=>{
+  const image=new Blob(['nested-image'],{type:'image/png'}),url=URL.createObjectURL(image),urls=[];
+  const draft={programs:[{id:'p',detail:{sections:[{id:'s',elements:[{id:'a',type:'image',url},{id:'b',type:'image',url}]}]},deviceFieldStyles:{mobile:{'detail:s:a:image':{width:'70%'}}}}]};
+  const record=packDraft(draft,new Map([[url,image]])),restored=unpackDraft(record,new Map(),urls);
+  assert.equal(Object.keys(record.images).length,1);
+  assert.equal(restored.programs[0].detail.sections[0].elements[0].url,restored.programs[0].detail.sections[0].elements[1].url);
+  assert.equal(restored.programs[0].deviceFieldStyles.mobile['detail:s:a:image'].width,'70%');
+  assert.equal(await (await fetch(restored.programs[0].detail.sections[0].elements[0].url)).text(),'nested-image');
+  URL.revokeObjectURL(url);urls.forEach(URL.revokeObjectURL);
+});

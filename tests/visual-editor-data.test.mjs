@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHomeCategoryStore, defaultHomeCategories } from '../src/data/homeCategories.js';
-import { createHomeProgramStore, defaultHomePrograms } from '../src/data/homePrograms.js';
+import { createHomeProgramStore, defaultHomePrograms, orderHomePrograms } from '../src/data/homePrograms.js';
 import { createHomeBrandStore, defaultHomeBrand } from '../src/data/homeBrand.js';
 import { createHomeSharedStore, defaultHomeShared } from '../src/data/homeShared.js';
 import { createHomeSectionsStore, defaultHomeSections } from '../src/data/homeSections.js';
@@ -153,4 +153,16 @@ test('restore availability follows the selected device override rather than edit
   assert.equal(hasStyleOverride(devices.mobile.title,['fontSize']),true);
   assert.equal(hasStyleOverride({},['color']),false);
   assert.equal(hasStyleOverride(devices.desktop.title,null),false);
+});
+
+
+test('home ordering is independent and program detail blocks retain distinct IDs',()=>{
+  const store=createHomeProgramStore(),original=store.getSnapshot().map(item=>item.id);
+  store.moveHome(original[3],original[0]);
+  assert.deepEqual(store.getSnapshot().map(item=>item.id),original);
+  assert.deepEqual(orderHomePrograms(store.getSnapshot()).map(item=>item.id),[original[3],...original.slice(0,3)]);
+  store.update(original[0],{homeVisible:false,detail:{sections:[{id:'s1',title:'소개',elements:[{id:'e1',type:'text',text:'원본'}]}]}});
+  const copy=store.add(original[0]);
+  assert.equal(store.getSnapshot().find(item=>item.id===original[0]).homeVisible,false);
+  assert.equal(store.getSnapshot().find(item=>item.id===copy).detail.sections[0].elements[0].text,'원본');
 });
