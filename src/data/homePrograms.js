@@ -1,8 +1,8 @@
 export const defaultHomePrograms = [
-  {id:'jini-luckybox',name:'지니 럭키박스',description:'강의와 행사에 재미를 더하는 참여형 게임 프로그램',status:null,iconUrl:null},
-  {id:'scene-gyeol',name:'씬결',description:'쉽고 편리한 영상 편집 프로그램',status:null,iconUrl:null},
-  {id:'jini-tts',name:'JINI TTS',description:'AI 음성 생성 프로그램',status:null,iconUrl:null},
-  {id:'autoflow',name:'AUTOFLOW',description:'정리수납 업무 관리 및 자동화 프로그램',status:null,iconUrl:null},
+  {id:'jini-luckybox',name:'지니 럭키박스',category:'참여형 게임',description:'강의와 행사에 재미를 더하는 참여형 게임 프로그램',status:null,iconUrl:null},
+  {id:'scene-gyeol',name:'씬결',category:'영상 편집',description:'쉽고 편리한 영상 편집 프로그램',status:null,iconUrl:null},
+  {id:'jini-tts',name:'JINI TTS',category:'AI 음성',description:'AI 음성 생성 프로그램',status:null,iconUrl:null},
+  {id:'autoflow',name:'AUTOFLOW',category:'업무 자동화',description:'정리수납 업무 관리 및 자동화 프로그램',status:null,iconUrl:null},
 ];
 
 export function createHomeProgramStore() {
@@ -20,7 +20,7 @@ export function createHomeProgramStore() {
       copy.visible=true;
       if (!sourceId) {copy.name='새 카드 제목';copy.description='설명을 입력하세요.';}
       // The link belongs to the original program, so copies retain its target.
-      copy.href=source.href ?? `/apps#${source.id}`;
+      if (sourceId) copy.href=source.href ?? `/apps#${source.id}`; else delete copy.href;
       set([...items,copy]);
       return copy.id;
     },
