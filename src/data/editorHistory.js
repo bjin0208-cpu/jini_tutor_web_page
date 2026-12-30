@@ -8,7 +8,7 @@ export function createEditorHistory(stores, {onChange=()=>{}, group=()=>null, no
     const next=read();
     if(JSON.stringify(next)===JSON.stringify(current))return;
     const groupKey=group(), time=now();
-    if(!batch && !(groupKey && groupKey===lastGroup && time-lastTime<600)) {
+    if(!batch && !(groupKey && groupKey===lastGroup && (String(groupKey).startsWith('gesture:') || time-lastTime<600))) {
       past.push(current);
       if(past.length>100)past.shift();
     }

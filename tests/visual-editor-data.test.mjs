@@ -166,3 +166,15 @@ test('home ordering is independent and program detail blocks retain distinct IDs
   assert.equal(store.getSnapshot().find(item=>item.id===original[0]).homeVisible,false);
   assert.equal(store.getSnapshot().find(item=>item.id===copy).detail.sections[0].elements[0].text,'원본');
 });
+
+
+test('a long image gesture is one undo step and the next gesture is separate',async()=>{
+  const hero=createHomeHeroStore();let group='gesture:first',clock=0;
+  const history=createEditorHistory({hero},{group:()=>group,now:()=>clock});
+  hero.update({backgroundImage:'first'});await Promise.resolve();
+  clock=2000;hero.update({backgroundImage:'second'});await Promise.resolve();
+  group='gesture:second';clock=4000;hero.update({backgroundImage:'third'});await Promise.resolve();
+  assert.equal(history.undo(),true);assert.equal(hero.getSnapshot().backgroundImage,'second');
+  assert.equal(history.undo(),true);assert.notEqual(hero.getSnapshot().backgroundImage,'first');
+  history.dispose();
+});

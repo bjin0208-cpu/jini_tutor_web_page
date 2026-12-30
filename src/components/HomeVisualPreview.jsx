@@ -109,6 +109,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [imageSize, setImageSize] = useState(100);
   const [position, setPosition] = useState({ top: 0, left: 0, visible: false });
   const [navigationPosition, setNavigationPosition] = useState({top:0,left:0,visible:false});
+  const [imageBox, setImageBox] = useState(null);
+  const imageInteraction = useRef(null);
+  const imageGesture = useRef(null);
+  const suppressImageClick = useRef(false);
   const [fontSize, setFontSize] = useState('');
   const [color, setColor] = useState('#333333');
   const hero = useSyncExternalStore(heroStore.current.subscribe, heroStore.current.getSnapshot);
@@ -323,7 +327,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   function refreshCards() {}
   function select(event) {
     const target = event.target;
-    if (target.closest('[data-editor-nav-actions]')) return;
+    if (target.closest('[data-editor-nav-actions],[data-image-handles]')) return;
+    if(suppressImageClick.current){suppressImageClick.current=false;event.preventDefault();event.stopPropagation();return;}
     if (mode === 'preview') {
       const link = target.closest('a');
       if (link) {
@@ -361,7 +366,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       const currentScale = Number.parseFloat(image.style.getPropertyValue('--editor-image-scale') || image.style.getPropertyValue('scale')) || 1;
       setImageSize(Math.round(currentScale * 100)); setSelected({ kind: 'image', element: image }); return;
     }
-    const placeholder = target.closest('.jt-featured-icon,.jt-detail-image');
+    const placeholder = target.closest('.jt-featured-icon,.jt-detail-image,.jt-detail-empty-image');
     if (placeholder) { setSelected({kind:'placeholder', element:placeholder}); return; }
     const directButton=target.closest('a.jt-primary,a.jt-secondary,a[data-detail-element-id],a[data-program-detail-link]');
     if(directButton){setLinkValue(directButton.getAttribute('href') || '');setLinkText(linkLabelText(directButton));setSelected({kind:'link',element:directButton});return;}
@@ -395,7 +400,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       return;
     }
     const section = target.closest('.jt-bottom,.jt-footer,.jt-featured-programs,.jt-section:has(> .jt-explore-grid)');
-    if (section) setSelected({kind:'section',element:section});
+    if (section) setSelected({kind:'section',element:section}); else setSelected(null);
   }
   function describeText(element) {
     element=element.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-field],[data-shared-link]') || element;
@@ -468,7 +473,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     else if (selected?.kind === 'placeholder' && anchor?.isConnected) {
       const wrapper=anchor;
       const id=wrapper.closest('[data-program-id]')?.dataset.programId;
-      if(id) { programStore.current.update(id,{iconUrl:url}); requestAnimationFrame(()=>{const image=wrapper.querySelector('img');if(image){originals.current.set(elementSelector(image),{src:null,width:'',maxWidth:'',visibility:''});setSelected({kind:'image',element:image});}}); }
+      if(id && wrapper.dataset.detailElementId && wrapper.closest('[data-detail-section-id]')) { const sectionId=wrapper.closest('[data-detail-section-id]').dataset.detailSectionId,elementId=wrapper.dataset.detailElementId;updateDetailElement(id,sectionId,elementId,{url});requestAnimationFrame(()=>{const image=frameDocument?.querySelector(`img[data-detail-element-id="${CSS.escape(elementId)}"]`);if(image){originals.current.set(elementSelector(image),{src:null,width:'',maxWidth:'',visibility:''});setSelected({kind:'image',element:image});}}); }
+      else if(id) { programStore.current.update(id,{iconUrl:url}); requestAnimationFrame(()=>{const image=wrapper.querySelector('img');if(image){originals.current.set(elementSelector(image),{src:null,width:'',maxWidth:'',visibility:''});setSelected({kind:'image',element:image});}}); }
 
     }
     event.target.value = '';
@@ -614,6 +620,57 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     if(!anchor)return;
     if(anchor.matches('.jt-hero-feature-image')) setHeroStyles('image',patch);
     else {const id=anchor.closest('[data-program-id]')?.dataset.programId;if(id)setProgramStyle(id,anchor.dataset.programStyle || 'image',patch);else setCategoryImageStyle(anchor,patch);}
+  };
+  imageInteraction.current={anchor,selected,styleScope,viewport,setSelectedImageStyle,setHeroStyles,setImageSize,setActiveStyleKeys};
+  useLayoutEffect(()=>{
+    if(!active || mode!=='edit' || selected?.kind!=='image' || !anchor || !frameDocument){setImageBox(null);return;}
+    const view=frameDocument.defaultView;
+    const update=()=>{if(!anchor.isConnected){setImageBox(null);return;}const box=anchor.getBoundingClientRect();const next={left:box.left,top:box.top,width:box.width,height:box.height,visible:box.bottom>0&&box.right>0&&box.top<view.innerHeight&&box.left<view.innerWidth};setImageBox(old=>old&&Object.keys(next).every(k=>old[k]===next[k])?old:next);};
+    update();const resize=new ResizeObserver(update),mutation=new MutationObserver(update);resize.observe(anchor);mutation.observe(anchor,{attributes:true,attributeFilter:['style','src','class']});view.addEventListener('scroll',update,true);view.addEventListener('resize',update);
+    return()=>{resize.disconnect();mutation.disconnect();view.removeEventListener('scroll',update,true);view.removeEventListener('resize',update);};
+  },[active,mode,anchor,selected?.kind,frameDocument,viewport,frameGeneration]);
+  useEffect(()=>{
+    if(!frameDocument || !active || mode!=='edit')return;
+    const down=event=>{
+      const state=imageInteraction.current, target=event.target,handle=target.closest?.('[data-image-resize]');
+      if(!state?.anchor || state.selected?.kind!=='image' || event.button!==0 || event.detail>1 || (!handle && target!==state.anchor))return;
+      const image=state.anchor, rect=image.getBoundingClientRect(), parent=image.parentElement?.getBoundingClientRect();
+      const oldX=parseFloat(image.style.getPropertyValue('--jt-image-x'))||0,oldY=parseFloat(image.style.getPropertyValue('--jt-image-y'))||0;
+      const scale=parseFloat(image.style.getPropertyValue('--editor-image-scale') || image.style.getPropertyValue('scale')) || 1;
+      imageGesture.current={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,oldX,oldY,scale,rect,parent,direction:handle?.dataset.imageResize || 'move',moved:false,target};
+      historyGroup.current='gesture:'+crypto.randomUUID();
+      try{target.setPointerCapture(event.pointerId);}catch{} event.preventDefault();event.stopPropagation();
+    };
+    const move=event=>{
+      const gesture=imageGesture.current,state=imageInteraction.current;if(!gesture || event.pointerId!==gesture.pointer || !state?.anchor)return;
+      const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;
+      if(!gesture.moved && Math.hypot(dx,dy)<3)return;gesture.moved=true;
+      if(gesture.direction==='move'){
+        // Keep the object close to its own layout area rather than allowing it to cover distant content.
+        const maxX=Math.min(100,Math.max(20,(gesture.parent?.width || gesture.rect.width)*0.2));
+        const maxY=Math.min(100,Math.max(20,(gesture.parent?.height || gesture.rect.height)*0.2));
+        const x=Math.round(Math.max(-maxX,Math.min(maxX,gesture.oldX+dx))),y=Math.round(Math.max(-maxY,Math.min(maxY,gesture.oldY+dy)));
+        state.setActiveStyleKeys(['--jt-image-x','--jt-image-y']);state.setSelectedImageStyle({'--jt-image-x':x+'px','--jt-image-y':y+'px',translate:'var(--jt-image-x, 0px) var(--jt-image-y, 0px)'});
+      } else {
+        const dir=gesture.direction,h=dir.includes('e')?dx/gesture.rect.width:dir.includes('w')?-dx/gesture.rect.width:0,v=dir.includes('s')?dy/gesture.rect.height:dir.includes('n')?-dy/gesture.rect.height:0;
+        const delta=Math.abs(h)>=Math.abs(v)?h:v,hero=state.anchor.matches('.jt-hero-feature-image'),value=Math.max(50,Math.min(hero?120:150,Math.round(gesture.scale*(1+delta)*100))),scale=value/100;
+        if(hero)state.setHeroStyles('image',{'--editor-image-scale':String(scale),width:`${Math.min(100,value*0.88).toFixed(2)}%`,'max-width':'100%',scale:'1','clip-path':'none'});
+        else {const inset=value>100?`${((1-1/scale)*50).toFixed(4)}%`:'0%';state.setSelectedImageStyle({scale:String(scale),'clip-path':value>100?`inset(${inset})`:'none'});}
+        state.setActiveStyleKeys(hero?['--editor-image-scale','width','max-width','scale','clip-path']:['scale','clip-path']);state.setImageSize(value);
+      }
+      event.preventDefault();event.stopPropagation();
+    };
+    const up=event=>{const gesture=imageGesture.current;if(!gesture || event.pointerId!==gesture.pointer)return;if(gesture.moved){suppressImageClick.current=true;setTimeout(()=>{suppressImageClick.current=false;},0);}imageGesture.current=null;historyGroup.current=null;};
+    frameDocument.addEventListener('pointerdown',down,true);frameDocument.addEventListener('pointermove',move,true);frameDocument.addEventListener('pointerup',up,true);frameDocument.addEventListener('pointercancel',up,true);
+    return()=>{frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);imageGesture.current=null;historyGroup.current=null;};
+  },[frameDocument,mode,active]);
+  const imageDoubleClick=event=>{
+    if(mode!=='edit')return;
+    const target=event.target.closest?.('img,.jt-featured-icon,.jt-detail-image,.jt-detail-empty-image');
+    if(!target)return;
+    event.preventDefault();event.stopPropagation();managedImageId.current=null;backgroundPending.current=false;
+    if(target.matches('img'))setSelected({kind:'image',element:target});else setSelected({kind:'placeholder',element:target});
+    picker.current?.click();
   };
   const setBrandStyle = (field,patch)=>{const item=brandStore.current.getSnapshot();brandStore.current.update(scopedGroupPatch(item,field,patch,'styles','deviceStyles'));};
   const setSectionBackground = (element,value)=>{
@@ -818,7 +875,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '미리보기에서 링크는 방문자 화면처럼 작동합니다.'} 미리보기 배율: {Math.round(frameScale*100)}%{fontSize ? ` · 선택 글자 CSS 크기: ${fontSize}px` : ''}</p>
     {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
-    <div ref={preview} className="home-visual-preview" onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
+    <div ref={preview} className="home-visual-preview" onDoubleClickCapture={imageDoubleClick} onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
@@ -826,6 +883,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     </div>
     </div>
     </div>
+    {active && mode==='edit' && selected?.kind==='image' && imageBox?.visible && frameDocument?.body && createPortal(<div className="home-image-selection" data-image-handles="true" style={{left:imageBox.left,top:imageBox.top,width:imageBox.width,height:imageBox.height}} aria-label="선택한 이미지">
+      {['nw','n','ne','e','se','s','sw','w'].map(direction=><span key={direction} className={'home-image-handle handle-'+direction} data-image-resize={direction} title="이미지 크기 조절"/>)}
+    </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && navigationTarget && navigationPosition.visible && frameDocument?.body && createPortal(<div className="home-editor-link-actions" data-editor-nav-actions="true" style={{top:navigationPosition.top,left:navigationPosition.left}} onPointerDown={event=>event.preventDefault()}>
       <button type="button" title="선택한 요소 편집" aria-label="선택한 요소 편집" onClick={event=>{event.preventDefault();event.stopPropagation();setPanelOpen(true);if(anchor?.isContentEditable)anchor.focus();}}>✎</button>
       <button type="button" title="이 페이지 편집" aria-label="이 페이지 편집" onClick={event=>{event.preventDefault();event.stopPropagation();navigateInEditor();}}>↗</button>
