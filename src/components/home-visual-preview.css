@@ -100,7 +100,10 @@
 .program-detail-editor,.program-detail-element{padding:10px;border:1px solid #c9bad8;border-radius:8px;margin:10px 0}.program-detail-element{background:#fff}.program-detail-editor label{margin:8px 0}.program-editor-fields input[type=checkbox]{width:auto;min-width:20px}.home-visual-management select{min-height:44px;max-width:240px;font:inherit}
 
 /* Page navigation stays visible and readable independently of the tool rows. */
-.home-visual-page-bar{flex:none;display:flex;align-items:center;min-width:0;padding:8px 12px;border:1px solid #a78ec5;border-radius:10px;background:#f7f4fb;color:#241b31}
-.home-visual-page-label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;color:#241b31;font:700 18px/1.4 Pretendard,'Malgun Gothic',sans-serif}
-.home-visual-page-label select{box-sizing:border-box;min-height:44px;min-width:min(260px,100%);max-width:100%;padding:7px 10px;border:2px solid #75519a;border-radius:7px;background:#fff;color:#241b31;font:700 18px/1.4 Pretendard,'Malgun Gothic',sans-serif}
 .home-visual-management{max-height:32vh;overflow:auto}
+
+/* The controls belong to the editor overlay, not the page content. */
+.home-editor-link-actions{position:fixed;z-index:2147483000;display:flex;width:88px;height:44px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid #70449c;box-shadow:0 2px 8px #28164133;box-sizing:border-box}
+.home-editor-link-actions button{flex:1;min-width:43px;height:42px;padding:0;border:0;background:#fff;color:#56278c;font:700 20px/1 Pretendard,sans-serif;cursor:pointer}
+.home-editor-link-actions button+button{border-left:1px solid #dccfe8}
+.home-editor-link-actions button:hover,.home-editor-link-actions button:focus-visible{background:#eee3fb;outline:2px solid #70449c;outline-offset:-2px}

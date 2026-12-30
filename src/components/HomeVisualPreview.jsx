@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { createPortal } from 'react-dom';
 import JTWith from './JTWith';
 import { createHomeHeroStore } from '../data/homeHero';
+import { resolveEditorDestination } from '../data/editorNavigation';
 import { getDetailSections } from '../data/programDetails';
 import { createHomeCategoryStore } from '../data/homeCategories';
 import { createHomeProgramStore, defaultHomePrograms, orderHomePrograms } from '../data/homePrograms';
@@ -107,6 +108,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [linkText, setLinkText] = useState('');
   const [imageSize, setImageSize] = useState(100);
   const [position, setPosition] = useState({ top: 0, left: 0, visible: false });
+  const [navigationPosition, setNavigationPosition] = useState({top:0,left:0,visible:false});
   const [fontSize, setFontSize] = useState('');
   const [color, setColor] = useState('#333333');
   const hero = useSyncExternalStore(heroStore.current.subscribe, heroStore.current.getSnapshot);
@@ -189,16 +191,17 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const stores={hero:heroStore.current,categories:categoryStore.current,programs:programStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current};
     let cancelled=false, ready=false, timer=null, chain=Promise.resolve(), revision=0;
     const write=()=>{
-      if(!ready)return;
+      if(!ready)return Promise.resolve(false);
       clearTimeout(timer);timer=null;
-      if(composing.current){schedule();return;}
+      if(composing.current){schedule();return Promise.resolve(false);}
       flushPendingText();
       const current=++revision;
       let record;
       try { record=packDraft(Object.fromEntries(Object.entries(stores).map(([key,store])=>[key,store.getSnapshot()])),imageFiles.current); }
-      catch(error) { if(!cancelled)setDraftStatus(`임시 저장 실패: ${error.message}`); return; }
+      catch(error) { if(!cancelled)setDraftStatus(`임시 저장 실패: ${error.message}`); return Promise.resolve(false); }
       if(!cancelled)setDraftStatus('로컬 임시 저장 중…');
-      chain=chain.catch(()=>{}).then(()=>saveLocalDraft(record)).then(()=>{if(!cancelled && current===revision)setDraftStatus('이 기기에 임시 저장됨');}).catch(error=>{if(!cancelled && current===revision)setDraftStatus(`임시 저장 실패: ${error.message || '저장 공간과 브라우저 설정을 확인해 주세요.'}`);});
+      chain=chain.catch(()=>{}).then(()=>saveLocalDraft(record)).then(()=>{if(!cancelled && current===revision)setDraftStatus('이 기기에 임시 저장됨');return true;}).catch(error=>{if(!cancelled && current===revision)setDraftStatus(`임시 저장 실패: ${error.message || '저장 공간과 브라우저 설정을 확인해 주세요.'}`);return false;});
+      return chain;
     };
     const schedule=()=>{if(!ready)return;clearTimeout(timer);if(!cancelled)setDraftStatus('변경사항 임시 저장 대기 중…');timer=setTimeout(write,800);};
     scheduleDraft.current=schedule;saveDraftNow.current=write;
@@ -266,6 +269,29 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const anchor = selection?.selector ? frameDocument?.querySelector(selection.selector) : null;
   const selected = selection && anchor ? {...selection, element:anchor} : null;
   const card = selected?.kind === 'card' ? anchor : null;
+  const navigationLink = anchor?.closest('a[href]') || anchor?.closest('.jt-featured-card')?.querySelector('a[href]');
+  const navigationTarget = navigationLink ? resolveEditorDestination(navigationLink.getAttribute('href'), window.location.origin, editorPage, programs) : null;
+  useLayoutEffect(() => {
+    if (!navigationLink || !navigationTarget || mode !== 'edit' || !frameDocument || !active) { setNavigationPosition(previous=>previous.visible?{...previous,visible:false}:previous); return; }
+    const update=()=>{
+      const box=navigationLink.getBoundingClientRect(), view=frameDocument.defaultView;
+      const visible=box.bottom>0 && box.right>0 && box.top<view.innerHeight && box.left<view.innerWidth;
+      const next={left:Math.max(0,Math.min(view.innerWidth-88,box.right-88)),top:Math.max(0,Math.min(view.innerHeight-44,box.top-44)),visible};
+      setNavigationPosition(previous=>previous.left===next.left && previous.top===next.top && previous.visible===next.visible?previous:next);
+    };
+    update();
+    frameDocument.defaultView.addEventListener('scroll',update,true);
+    frameDocument.defaultView.addEventListener('resize',update);
+    return ()=>{frameDocument.defaultView.removeEventListener('scroll',update,true);frameDocument.defaultView.removeEventListener('resize',update);};
+  },[navigationLink, navigationTarget?.path, mode, frameDocument, active, viewport, editorPage]);
+  function navigateInEditor() {
+    if(!navigationTarget)return;
+    if(!navigationTarget.available){window.alert('이 페이지의 시각 편집 기능은 준비 중입니다.');return;}
+    if(anchor?.isContentEditable)commitText(anchor);
+    flushPendingText();setSelected(null);
+    if(navigationTarget.id)setManagedId(navigationTarget.id);
+    setEditorPage(navigationTarget.path);
+  }
   useLayoutEffect(() => {
     if (!anchor || !active) return;
     const update = () => {
@@ -297,12 +323,17 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   function refreshCards() {}
   function select(event) {
     const target = event.target;
+    if (target.closest('[data-editor-nav-actions]')) return;
     if (mode === 'preview') {
       const link = target.closest('a');
       if (link) {
         event.preventDefault(); event.stopPropagation();
         const href = link.getAttribute('href') || '';
-        if (href && validUrl(href)) window.open(new URL(href, window.location.origin).href, '_blank', 'noopener,noreferrer');
+        if (href && validUrl(href)) {
+          const url=new URL(href,window.location.origin + editorPage);
+          if (link.target === '_blank') window.open(url.href,'_blank','noopener,noreferrer');
+          else { flushPendingText(); Promise.resolve(saveDraftNow.current()).then(saved=>{if(saved)window.location.assign(url.href);}); }
+        }
       }
       return;
     }
@@ -387,6 +418,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   function commitText(element) {
     if(!element?.isContentEditable) return;
     element.contentEditable = 'false';
+    if(!pendingText.current) return;
     pendingText.current=null;
     persistText(describeText(element),readHeroText(element));
   }
@@ -646,9 +678,6 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   if (!draftReady) return <section className="home-visual-editor home-visual-fullscreen"><p role="status">로컬 임시 저장본을 확인하는 중입니다.</p></section>;
   return <section className={`home-visual-editor ${fullscreen ? 'home-visual-fullscreen' : ''}`} onPointerDownCapture={e=>{if(e.target?.type!=='range')historyGroup.current=null;}}>
     <p>로컬 시험 화면입니다. 변경 내용은 이 기기에만 저장되며 공개되지 않습니다.</p>
-    <div className="home-visual-page-bar">
-      <label className="home-visual-page-label">편집할 페이지 <select aria-label="편집 대상 페이지" value={editorPage} onChange={e=>{if(anchor?.isContentEditable)commitText(anchor);flushPendingText();setSelected(null);const page=e.target.value;if(page.startsWith('/apps/'))setManagedId(decodeURIComponent(page.slice(6)));setEditorPage(page);}}><option value="/">메인 홈페이지</option><option value="/apps">앱 &amp; 프로그램 목록</option>{programs.map(item=><option key={item.id} value={'/apps/'+encodeURIComponent(item.id)}>{plainText(item.name)} 상세</option>)}</select></label>
-    </div>
     <div className="home-visual-toolbar home-visual-management" role="toolbar" aria-label="화면 관리">
       <button type="button" aria-pressed={mode === 'edit'} onClick={() => { setMode('edit'); setSelected(null); }}>✎ 편집 모드</button>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>◉ 미리보기</button>
@@ -761,7 +790,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     <div className="home-visual-workspace-main">
     {cards.some(item => item.visible === false) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.visible === false).map(item => <button key={item.id} type="button" onClick={() => (item.kind === 'category' ? categoryStore.current : programStore.current).update(item.id,{visible:true})}>{Array.isArray(item.title || item.name) ? (item.title || item.name).map(run=>run.text || '').join('') : (item.title || item.name)} 다시 표시</button>)}</div>}
     {(brand.visible === false || Object.values(sections).some(item=>item.visible === false)) && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{Object.entries(sections).filter(([,item])=>item.visible === false).map(([id,item])=><button key={id} type="button" onClick={()=>sectionsStore.current.update(id,{visible:true})}>{Array.isArray(item.title)?item.title.map(run=>run.text || '').join(''):item.title} 다시 표시</button>)}{brand.visible === false && <button type="button" onClick={()=>brandStore.current.update({visible:true})}>브랜드 소개 다시 표시</button>}</div>}
-    <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '링크는 편집 내용을 유지하기 위해 새 탭에서 열립니다.'} 미리보기 배율: {Math.round(frameScale*100)}%{fontSize ? ` · 선택 글자 CSS 크기: ${fontSize}px` : ''}</p>
+    <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '미리보기에서 링크는 방문자 화면처럼 작동합니다.'} 미리보기 배율: {Math.round(frameScale*100)}%{fontSize ? ` · 선택 글자 CSS 크기: ${fontSize}px` : ''}</p>
     {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
@@ -772,6 +801,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     </div>
     </div>
     </div>
+    {active && mode === 'edit' && selected && navigationTarget && navigationPosition.visible && frameDocument?.body && createPortal(<div className="home-editor-link-actions" data-editor-nav-actions="true" style={{top:navigationPosition.top,left:navigationPosition.left}} onPointerDown={event=>event.preventDefault()}>
+      <button type="button" title="선택한 요소 편집" aria-label="선택한 요소 편집" onClick={event=>{event.preventDefault();event.stopPropagation();setPanelOpen(true);if(anchor?.isContentEditable)anchor.focus();}}>✎</button>
+      <button type="button" title="이 페이지 편집" aria-label="이 페이지 편집" onClick={event=>{event.preventDefault();event.stopPropagation();navigateInEditor();}}>↗</button>
+    </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && panelTarget && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{historyGroup.current=e.target.type==='range' ? `${selection?.selector}:${e.target.closest('label')?.textContent?.replace(/\d+%/g,'')}` : null;identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating home-visual-panel-tools" role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'text' && <>
         <strong>문구</strong>
