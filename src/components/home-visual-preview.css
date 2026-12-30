@@ -107,3 +107,8 @@
 .home-editor-link-actions button{flex:1;min-width:43px;height:42px;padding:0;border:0;background:#fff;color:#56278c;font:700 20px/1 Pretendard,sans-serif;cursor:pointer}
 .home-editor-link-actions button+button{border-left:1px solid #dccfe8}
 .home-editor-link-actions button:hover,.home-editor-link-actions button:focus-visible{background:#eee3fb;outline:2px solid #70449c;outline-offset:-2px}
+
+/* Editor-only card actions reuse the existing arrow and detail link. */
+.home-visual-preview .jt-card-arrow [data-card-navigate],.home-visual-preview .jt-card-edit-icon{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;color:#5f308f}
+.home-visual-preview .jt-card-edit-icon{border:1px solid #c3afda;border-radius:8px;background:#fff;font:700 20px/1 Pretendard,sans-serif;vertical-align:middle}
+.home-visual-preview .jt-card-arrow [data-card-navigate]:hover,.home-visual-preview .jt-card-edit-icon:hover{background:#f1e8fa}
