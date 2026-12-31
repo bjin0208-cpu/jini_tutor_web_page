@@ -254,3 +254,11 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 .jt-gallery-image-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}@media(max-width:600px){.jt-gallery-image-group{grid-template-columns:minmax(0,1fr)}}
 
 .jt-gallery-youtube video{display:block;max-width:100%;height:auto}
+
+/* Gallery body layout follows the real media dimensions. */
+.jt-gallery-block .jt-detail-extra-image{margin:0;min-width:0}
+.jt-gallery-block .jt-gallery-youtube{margin:0}
+.jt-gallery-block>[data-gallery-drag-handle]{position:absolute;left:0;top:0;z-index:4;min-width:44px;min-height:44px;background:#fff;border:1px solid #aa8ac5;border-radius:8px;color:#46255f;cursor:grab;opacity:0}
+.jt-gallery-block:hover>[data-gallery-drag-handle],.jt-gallery-block:focus-within>[data-gallery-drag-handle]{opacity:1}
+
+.jt-gallery-block .jt-gallery-youtube video{width:100%;height:auto}
