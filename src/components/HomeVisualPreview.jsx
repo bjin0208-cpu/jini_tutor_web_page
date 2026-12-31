@@ -9,6 +9,7 @@ import { getDetailSections } from '../data/programDetails';
 import { createHomeCategoryStore } from '../data/homeCategories';
 import { createHomeProgramStore, defaultHomePrograms, orderHomePrograms } from '../data/homePrograms';
 import { createDigitalContentStore, defaultDigitalCategories } from '../data/digitalContent';
+import { defaultGalleryCategories } from '../data/galleryContent';
 import { createHomeBrandStore } from '../data/homeBrand';
 import { createHomeSharedStore } from '../data/homeShared';
 import { createHomeSectionsStore } from '../data/homeSections';
@@ -85,8 +86,13 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   if (!appProgramStore.current) appProgramStore.current = createHomeProgramStore();
   const digitalStore = useRef(null);
   if (!digitalStore.current) digitalStore.current = createDigitalContentStore();
+  const galleryStore = useRef(null);
+  if (!galleryStore.current) galleryStore.current = createDigitalContentStore('gallery');
   const isDigitalPage = editorPage === '/digital' || editorPage.startsWith('/digital/');
-  const programStore = isDigitalPage ? digitalStore : appProgramStore;
+  const isGalleryPage = editorPage === '/gallery' || editorPage.startsWith('/gallery/');
+  const isCreativePage = isDigitalPage || isGalleryPage;
+  const categoryDefaults = isGalleryPage ? defaultGalleryCategories : defaultDigitalCategories;
+  const programStore = isGalleryPage ? galleryStore : isDigitalPage ? digitalStore : appProgramStore;
   const brandStore = useRef(null);
   if (!brandStore.current) brandStore.current = createHomeBrandStore();
   const sharedStore = useRef(null);
@@ -116,6 +122,16 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     sectionsStore.current.update('digital',{catalogCategories:[...list,{id:crypto.randomUUID(),name:'새 카테고리',visible:true}]});
   }, []);
 
+  const addGalleryCategory = useCallback(() => {
+    const section=sectionsStore.current.getSnapshot().gallery;
+    const list=section?.catalogCategories || defaultGalleryCategories;
+    sectionsStore.current.update('gallery',{catalogCategories:[...list,{id:crypto.randomUUID(),name:'새 카테고리',visible:true}]});
+  }, []);
+  const addGalleryArtwork = useCallback(category => {
+    const id=galleryStore.current.add();
+    if(category && category!=='전체')galleryStore.current.update(id,{category});
+    setManagedId(id);setActiveStyleKeys(null);setSelection(null);
+  }, []);
   // Keep the preview component stable while a contentEditable field is being typed.
   const addDigitalContent = useCallback(category => {
     const id=digitalStore.current.add();
@@ -140,14 +156,15 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const appPrograms = useSyncExternalStore(appProgramStore.current.subscribe, appProgramStore.current.getSnapshot);
   const programs = useSyncExternalStore(programStore.current.subscribe, programStore.current.getSnapshot);
   const digitalItems = useSyncExternalStore(digitalStore.current.subscribe, digitalStore.current.getSnapshot);
+  const galleryItems = useSyncExternalStore(galleryStore.current.subscribe, galleryStore.current.getSnapshot);
   const brand = useSyncExternalStore(brandStore.current.subscribe, brandStore.current.getSnapshot);
   const sections = useSyncExternalStore(sectionsStore.current.subscribe, sectionsStore.current.getSnapshot);
   const managedProgram = programs.find(item => item.id === managedId) || programs[0];
   const isHomePage = editorPage === '/';
-  const isCatalogPage = editorPage === '/apps' || editorPage === '/digital';
-  const isDetailPage = editorPage.startsWith('/apps/') || editorPage.startsWith('/digital/');
-  const catalogKey = isDigitalPage ? 'digital' : 'programs';
-  const catalogPath = isDigitalPage ? '/digital' : '/apps';
+  const isCatalogPage = editorPage === '/apps' || editorPage === '/digital' || editorPage === '/gallery';
+  const isDetailPage = editorPage.startsWith('/apps/') || editorPage.startsWith('/digital/') || editorPage.startsWith('/gallery/');
+  const catalogKey = isGalleryPage ? 'gallery' : isDigitalPage ? 'digital' : 'programs';
+  const catalogPath = isGalleryPage ? '/gallery' : isDigitalPage ? '/digital' : '/apps';
   const plainText = value => Array.isArray(value) ? value.map(run => run.break ? '\n' : run.text || '').join('') : value || '';
   const cards = [...categories.map(item => ({...item, kind:'category'})), ...programs.map(item => ({...item, kind:'program'}))];
   const [gapX, setGapX] = useState('');
@@ -187,7 +204,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
 
   useEffect(() => () => { urls.current.forEach(URL.revokeObjectURL); }, []);
   useEffect(() => {
-    const history=createEditorHistory({hero:heroStore.current,categories:categoryStore.current,programs:appProgramStore.current,digital:digitalStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current},{onChange:setHistoryStatus,group:()=>historyGroup.current});
+    const history=createEditorHistory({hero:heroStore.current,categories:categoryStore.current,programs:appProgramStore.current,digital:digitalStore.current,gallery:galleryStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current},{onChange:setHistoryStatus,group:()=>historyGroup.current});
     historyRef.current=history;setHistoryStatus(history.status());
     return ()=>{historyRef.current?.dispose();historyRef.current=null;};
   }, []);
@@ -212,12 +229,12 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     return ()=>{window.removeEventListener('keydown',handle,true);frameDocument?.removeEventListener('keydown',handle,true);};
   },[active,frameDocument]);
   useEffect(() => {
-    const stores=[heroStore.current,categoryStore.current,appProgramStore.current,digitalStore.current,brandStore.current,sharedStore.current,sectionsStore.current];
+    const stores=[heroStore.current,categoryStore.current,appProgramStore.current,digitalStore.current,galleryStore.current,brandStore.current,sharedStore.current,sectionsStore.current];
     const unsubscribe=stores.map(store=>store.subscribe(()=>{if(!resetting.current) onDirtyChange(true);}));
     return () => unsubscribe.forEach(stop=>stop());
   }, [onDirtyChange]);
   useEffect(() => {
-    const stores={hero:heroStore.current,categories:categoryStore.current,programs:appProgramStore.current,digital:digitalStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current};
+    const stores={hero:heroStore.current,categories:categoryStore.current,programs:appProgramStore.current,digital:digitalStore.current,gallery:galleryStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current};
     let cancelled=false, ready=false, timer=null, chain=Promise.resolve(), revision=0;
     const write=()=>{
       if(!ready)return Promise.resolve(false);
@@ -240,6 +257,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       if(record){
         const data=unpackDraft(record,imageFiles.current,urls.current);
         if(data.digital == null) data.digital=[];
+        if(data.gallery == null) data.gallery=[];
         if(Object.keys(stores).some(key=>data[key] == null))throw new Error('저장된 초안 데이터가 불완전합니다.');
         Object.entries(stores).forEach(([key,store])=>store.restore(data[key]));
         historyRef.current?.dispose();
@@ -300,7 +318,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const selected = selection && anchor ? {...selection, element:anchor} : null;
   const card = selected?.kind === 'card' ? anchor : null;
   const navigationLink = anchor?.closest('.jt-explore-card,.jt-featured-card') ? null : anchor?.closest('a[href]');
-  const navigationTarget = navigationLink ? resolveEditorDestination(navigationLink.getAttribute('href'), window.location.origin, editorPage, appPrograms, digitalItems) : null;
+  const navigationTarget = navigationLink ? resolveEditorDestination(navigationLink.getAttribute('href'), window.location.origin, editorPage, appPrograms, digitalItems, galleryItems) : null;
   useLayoutEffect(() => {
     if (!navigationLink || !navigationTarget || mode !== 'edit' || !frameDocument || !active) { setNavigationPosition(previous=>previous.visible?{...previous,visible:false}:previous); return; }
     const update=()=>{
@@ -349,7 +367,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); frameDocument?.defaultView?.removeEventListener('scroll', update, true); };
   }, [anchor, selected?.kind, viewport, fullscreen, frameDocument, active]);
 
-  function reset() { resetting.current = true; pendingText.current=null; originals.current.clear(); heroStore.current.reset(); categoryStore.current.reset(); appProgramStore.current.reset(); digitalStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
+  function reset() { resetting.current = true; pendingText.current=null; originals.current.clear(); heroStore.current.reset(); categoryStore.current.reset(); appProgramStore.current.reset(); digitalStore.current.reset(); galleryStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {}
   function select(event) {
     const target = event.target;
@@ -377,7 +395,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       if(isCatalogPage && card?.dataset.programId)setManagedId(card.dataset.programId);
       const link=card?.matches('a') ? card : card?.querySelector('.jt-featured-link');
       if(cardPencil){if(cardPencil.dataset.cardPencil==='category')setSelected({kind:'card',element:card});else if(link){setLinkValue(link.getAttribute('href') || '');setLinkText(linkLabelText(link));setSelected({kind:'link',element:link});}return;}
-      const destination=resolveEditorDestination(link?.getAttribute('href'),window.location.origin,editorPage,appPrograms,digitalItems);
+      const destination=resolveEditorDestination(link?.getAttribute('href'),window.location.origin,editorPage,appPrograms,digitalItems,galleryItems);
       if(!destination)return;
       if(!destination.available){window.alert('이 페이지의 시각 편집 기능은 준비 중입니다.');return;}
       if(anchor?.isContentEditable)commitText(anchor);flushPendingText();setSelected(null);
@@ -385,7 +403,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     }
     if (target.isContentEditable) { if (target.closest('a[href],area[href]')) event.preventDefault(); event.stopPropagation(); return; }
     const digitalCategory=target.closest('[data-digital-category-id]');
-    if (isDigitalPage && digitalCategory) {
+    if (isCreativePage && digitalCategory) {
       event.preventDefault(); event.stopPropagation();
       setSelected({kind:'digitalCategory',element:digitalCategory});
       return;
@@ -540,15 +558,15 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     setSelected(null);
   }
   function updateDigitalCategory(id,patch) {
-    const section=sectionsStore.current.getSnapshot().digital;
-    const list=section?.catalogCategories || defaultDigitalCategories;
-    sectionsStore.current.update('digital',{catalogCategories:list.map(item=>item.id===id?{...item,...patch}:item)});
+    const section=sectionsStore.current.getSnapshot()[catalogKey];
+    const list=section?.catalogCategories || categoryDefaults;
+    sectionsStore.current.update(catalogKey,{catalogCategories:list.map(item=>item.id===id?{...item,...patch}:item)});
   }
   function setDigitalCategoryStyle(id,patch) {
-    const item=(sectionsStore.current.getSnapshot().digital?.catalogCategories || defaultDigitalCategories).find(entry=>entry.id===id);
+    const item=(sectionsStore.current.getSnapshot()[catalogKey]?.catalogCategories || categoryDefaults).find(entry=>entry.id===id);
     if(item) updateDigitalCategory(id,scopedFlatPatch(item,patch,'buttonStyle','deviceButtonStyles'));
   }
-  const detailSections = item => isDigitalPage ? (item?.detail?.sections || []) : getDetailSections(item);
+  const detailSections = item => isCreativePage ? (item?.detail?.sections || []) : getDetailSections(item);
   function updateDetails(id, change) {
     const item=programStore.current.getSnapshot().find(entry=>entry.id===id); if(!item)return;
     const sections=detailSections(item); const next=change(sections);
@@ -790,7 +808,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     if(!anchor || !effectiveStyleKeys?.length)return;
     const element=anchor.closest('[data-hero-field],[data-category-field],[data-program-field],[data-brand-field],[data-section-field],[data-shared-style]') || anchor;
     const digitalCategoryId=anchor.closest('[data-digital-category-id]')?.dataset.digitalCategoryId;
-    if(digitalCategoryId){const item=(sectionsStore.current.getSnapshot().digital?.catalogCategories || defaultDigitalCategories).find(entry=>entry.id===digitalCategoryId);if(item)updateDigitalCategory(digitalCategoryId,{deviceButtonStyles:{...item.deviceButtonStyles,[deviceScope]:clearDeviceFlat(item.deviceButtonStyles?.[deviceScope])}});return;}
+    if(digitalCategoryId){const item=(sectionsStore.current.getSnapshot()[catalogKey]?.catalogCategories || categoryDefaults).find(entry=>entry.id===digitalCategoryId);if(item)updateDigitalCategory(digitalCategoryId,{deviceButtonStyles:{...item.deviceButtonStyles,[deviceScope]:clearDeviceFlat(item.deviceButtonStyles?.[deviceScope])}});return;}
     const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
     const programId=element.closest('[data-program-id]')?.dataset.programId;
     if(card?.dataset.categoryId || (categoryId && selected.kind==='card')) {
@@ -818,7 +836,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const selectedDeviceOverrides=()=>{
     if(!modeledAnchor || !selected)return {};
     const digitalCategoryId=anchor?.closest('[data-digital-category-id]')?.dataset.digitalCategoryId;
-    if(digitalCategoryId)return (sections.digital?.catalogCategories || defaultDigitalCategories).find(item=>item.id===digitalCategoryId)?.deviceButtonStyles?.[deviceScope] || {};
+    if(digitalCategoryId)return (sections[catalogKey]?.catalogCategories || categoryDefaults).find(item=>item.id===digitalCategoryId)?.deviceButtonStyles?.[deviceScope] || {};
     const categoryId=modeledAnchor.closest('[data-category-id]')?.dataset.categoryId;
     const programId=modeledAnchor.closest('[data-program-id]')?.dataset.programId;
     if(categoryId){const item=categories.find(entry=>entry.id===categoryId);if(selected.kind==='card')return item?.deviceCardStyles?.[deviceScope] || {};const field=modeledAnchor.dataset.categoryField || (modeledAnchor.matches('img')?'image':null);return item?.deviceFieldStyles?.[deviceScope]?.[field] || {};}
@@ -900,26 +918,28 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
             <label><input type="checkbox" checked={managedProgram.homeVisible!==false} onChange={e=>programStore.current.update(managedProgram.id,{homeVisible:e.target.checked})}/> 메인 대표 프로그램에 표시</label>
             <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!orderHomePrograms(programs)[orderHomePrograms(programs).findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const ordered=orderHomePrograms(programs),target=ordered[ordered.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.moveHome(managedProgram.id,target.id,direction>0);}}>{direction<0?'메인에서 앞으로':'메인에서 뒤로'}</button>)}</div>
       </div>}
-      {!isHomePage && <div className="home-visual-control-group" role="group" aria-label={isCatalogPage ? (isDigitalPage?'콘텐츠 목록 관리':'프로그램 목록 관리') : (isDigitalPage?'콘텐츠 상세 관리':'프로그램 상세 관리')}>
-        <span className="home-visual-group-title">{isCatalogPage ? (isDigitalPage?'▣ 콘텐츠 목록 관리':'▣ 프로그램 목록 관리') : `▣ ${plainText(managedProgram?.name)} 상세 관리`}</span>
+      {!isHomePage && <div className="home-visual-control-group" role="group" aria-label={isCatalogPage ? (isGalleryPage?'작품 목록 관리':isDigitalPage?'콘텐츠 목록 관리':'프로그램 목록 관리') : (isGalleryPage?'작품 상세 관리':isDigitalPage?'콘텐츠 상세 관리':'프로그램 상세 관리')}>
+        <span className="home-visual-group-title">{isCatalogPage ? (isGalleryPage?'▣ 작품 목록 관리':isDigitalPage?'▣ 콘텐츠 목록 관리':'▣ 프로그램 목록 관리') : `▣ ${plainText(managedProgram?.name)} 상세 관리`}</span>
         <div className="program-editor-fields">
-          {isCatalogPage && !isDigitalPage && <details><summary>카테고리 관리</summary>
+          {isCatalogPage && !isCreativePage && <details><summary>카테고리 관리</summary>
             <p>{isDigitalPage?'카테고리를 삭제해도 콘텐츠는 삭제되지 않습니다.':'기존 프로그램의 분야와 연결되며 삭제 시 프로그램은 삭제되지 않습니다.'}</p>
             {((sections[catalogKey]?.catalogCategories) ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}))).map((category,index,all)=><div key={category.id} className="program-detail-element"><label>분야 이름<input value={category.name} onChange={e=>{const name=e.target.value;sectionsStore.current.update(catalogKey,{catalogCategories:all.map(item=>item.id===category.id?{...item,name,aliases:[...new Set([...(item.aliases || []),item.name])]}:item)});}}/></label>{isDigitalPage && <label><input type="checkbox" checked={category.visible!==false} onChange={e=>sectionsStore.current.update(catalogKey,{catalogCategories:all.map(item=>item.id===category.id?{...item,visible:e.target.checked}:item)})}/> 표시</label>}<div className="home-visual-group-actions"><button type="button" disabled={index===0} onClick={()=>sectionsStore.current.update(catalogKey,{catalogCategories:shift(all,category.id,-1)})}>앞으로</button><button type="button" disabled={index===all.length-1} onClick={()=>sectionsStore.current.update(catalogKey,{catalogCategories:shift(all,category.id,1)})}>뒤로</button><button type="button" onClick={()=>{if(window.confirm(isDigitalPage?'이 카테고리를 삭제할까요? 콘텐츠는 유지됩니다.':'이 분야를 목록에서 삭제할까요? 프로그램은 유지됩니다.'))sectionsStore.current.update(catalogKey,{catalogCategories:all.filter(item=>item.id!==category.id)});}}>삭제</button></div></div>)}
             <button type="button" onClick={()=>{const all=(sections[catalogKey]?.catalogCategories) ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}));sectionsStore.current.update(catalogKey,{catalogCategories:[...all,{id:crypto.randomUUID(),name:'새 분야',aliases:[]}]});}}>분야 추가</button>
           </details>}
-          {isCatalogPage && isDigitalPage && (sections.digital?.catalogCategories || defaultDigitalCategories).some(item=>item.visible===false) && <details><summary>숨긴 카테고리</summary><div className="home-visual-group-actions">{(sections.digital?.catalogCategories || defaultDigitalCategories).filter(item=>item.visible===false).map(item=><button type="button" key={item.id} onClick={()=>updateDigitalCategory(item.id,{visible:true})}>{item.name} 다시 표시</button>)}</div></details>}
-          {isCatalogPage && <label>{isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} <select aria-label={isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} value={managedProgram?.id || ''} onChange={e=>{const id=e.target.value;setManagedId(id);if(isDetailPage){flushPendingText();setSelected(null);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}{item.visible===false?' (숨김)':''}</option>)}</select></label>}
-          {isCatalogPage && <div className="home-visual-group-actions"><button type="button" onClick={()=>{const id=programStore.current.add();setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>추가</button><button type="button" disabled={!managedProgram} onClick={()=>{const id=programStore.current.add(managedProgram.id);setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>복제</button><button type="button" disabled={!managedProgram} onClick={()=>managedProgram && programStore.current.update(managedProgram.id,{visible:managedProgram.visible===false})}>{managedProgram?.visible===false?'다시 표시':'숨기기'}</button><button type="button" disabled={!managedProgram} onClick={()=>{if(managedProgram && window.confirm('이 프로그램을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.')){programStore.current.remove(managedProgram.id);setManagedId('');setEditorPage(catalogPath);}}}>삭제</button></div>}
+          {isCatalogPage && isCreativePage && (sections[catalogKey]?.catalogCategories || categoryDefaults).some(item=>item.visible===false) && <details><summary>숨긴 카테고리</summary><div className="home-visual-group-actions">{(sections[catalogKey]?.catalogCategories || categoryDefaults).filter(item=>item.visible===false).map(item=><button type="button" key={item.id} onClick={()=>updateDigitalCategory(item.id,{visible:true})}>{item.name} 다시 표시</button>)}</div></details>}
+          {isCatalogPage && <label>{isGalleryPage?'관리할 작품':isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} <select aria-label={isGalleryPage?'관리할 작품':isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} value={managedProgram?.id || ''} onChange={e=>{const id=e.target.value;setManagedId(id);if(isDetailPage){flushPendingText();setSelected(null);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}{item.visible===false?' (숨김)':''}</option>)}</select></label>}
+          {isCatalogPage && <div className="home-visual-group-actions"><button type="button" onClick={()=>{const id=programStore.current.add();setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>추가</button><button type="button" disabled={!managedProgram} onClick={()=>{const id=programStore.current.add(managedProgram.id);setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>복제</button><button type="button" disabled={!managedProgram} onClick={()=>managedProgram && programStore.current.update(managedProgram.id,{visible:managedProgram.visible===false})}>{managedProgram?.visible===false?'다시 표시':'숨기기'}</button><button type="button" disabled={!managedProgram} onClick={()=>{if(managedProgram && window.confirm(isGalleryPage?'이 작품을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.':'이 프로그램을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.')){programStore.current.remove(managedProgram.id);setManagedId('');setEditorPage(catalogPath);}}}>삭제</button></div>}
           {isCatalogPage && <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!managedProgram || !programs[programs.findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const target=programs[programs.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.move(managedProgram.id,target.id,direction>0);}}>{direction<0?'앞으로':'뒤로'}</button>)}</div>}
           {managedProgram && <>
-            {isCatalogPage && !isDigitalPage && <label>카테고리<input value={plainText(managedProgram.category ?? defaultHomePrograms.find(item=>item.id===managedProgram.id)?.category ?? '')} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}/></label>}
-            {isCatalogPage && !isDigitalPage && <label>이용 상태<select value={managedProgram.status || ''} onChange={e=>programStore.current.update(managedProgram.id,{status:e.target.value || null})}><option value="">확인 중</option><option value="development">개발 중</option><option value="beta">베타 테스트</option><option value="upcoming">출시 예정</option><option value="released">정식 출시</option></select></label>}
-            {isDetailPage && !isDigitalPage && <details><summary>상세 페이지 내용</summary>{[['overview','프로그램 소개'],['features','주요 기능'],['audience','추천 이용 대상'],['usage','사용 방법'],['pricing','이용 요금 및 라이선스'],['requirements','설치 환경'],['faq','FAQ']].map(([key,label])=><label key={key}>{label}<textarea rows="3" value={plainText(managedProgram.detail?.[key])} onChange={e=>updateLegacyDetail(managedProgram.id,key,e.target.value)}/></label>)}{[['videoUrl','소개 영상 주소'],['trialUrl','무료 체험 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input type="url" placeholder="https://" value={managedProgram.detail?.[key] || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}<small>미입력 또는 올바르지 않은 주소는 표시되지 않습니다.</small></details>}
+            {isCatalogPage && !isCreativePage && <label>카테고리<input value={plainText(managedProgram.category ?? defaultHomePrograms.find(item=>item.id===managedProgram.id)?.category ?? '')} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}/></label>}
+            {isCatalogPage && !isCreativePage && <label>이용 상태<select value={managedProgram.status || ''} onChange={e=>programStore.current.update(managedProgram.id,{status:e.target.value || null})}><option value="">확인 중</option><option value="development">개발 중</option><option value="beta">베타 테스트</option><option value="upcoming">출시 예정</option><option value="released">정식 출시</option></select></label>}
+            {isDetailPage && !isCreativePage && <details><summary>상세 페이지 내용</summary>{[['overview','프로그램 소개'],['features','주요 기능'],['audience','추천 이용 대상'],['usage','사용 방법'],['pricing','이용 요금 및 라이선스'],['requirements','설치 환경'],['faq','FAQ']].map(([key,label])=><label key={key}>{label}<textarea rows="3" value={plainText(managedProgram.detail?.[key])} onChange={e=>updateLegacyDetail(managedProgram.id,key,e.target.value)}/></label>)}{[['videoUrl','소개 영상 주소'],['trialUrl','무료 체험 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input type="url" placeholder="https://" value={managedProgram.detail?.[key] || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}<small>미입력 또는 올바르지 않은 주소는 표시되지 않습니다.</small></details>}
+            {isCatalogPage && isGalleryPage && <label>카테고리<select value={managedProgram.category || ''} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}><option value="">선택 안 함</option>{(sections.gallery?.catalogCategories || defaultGalleryCategories).map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label>}
+            {isDetailPage && isGalleryPage && <details><summary>작품 영상·음악·링크</summary>{[['videoUrl','영상 주소'],['audioUrl','음악 주소'],['externalUrl','외부 작품 주소']].map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram.detail?.[key])} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}</details>}
             {isCatalogPage && isDigitalPage && <><label>카테고리<select value={managedProgram.category || ''} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}><option value="">선택 안 함</option>{(sections.digital?.catalogCategories || defaultDigitalCategories).map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>무료·유료<select value={managedProgram.priceType || ''} onChange={e=>programStore.current.update(managedProgram.id,{priceType:e.target.value})}><option value="">미정</option><option value="free">무료</option><option value="paid">유료</option></select></label><label>가격(원)<input type="number" min="0" value={managedProgram.price ?? ''} onChange={e=>programStore.current.update(managedProgram.id,{price:e.target.value===''?null:Number(e.target.value)})}/></label></>}
             {isDetailPage && isDigitalPage && <details><summary>콘텐츠 이용 정보</summary>{[['fileFormats','제공 파일 형식'],['pricing','가격 및 이용 안내'],['videoUrl','영상 미리보기 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram.detail?.[key])} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}</details>}
             {isDetailPage && <details open><summary>상세 페이지 구성 편집</summary>
-              <p>{isDigitalPage?'구성 영역과 항목은 이 콘텐츠에만 적용됩니다.':'구성 영역과 항목은 이 프로그램에만 적용됩니다.'}</p>
+              <p>{isGalleryPage?'구성 영역과 항목은 이 작품에만 적용됩니다.':isDigitalPage?'구성 영역과 항목은 이 콘텐츠에만 적용됩니다.':'구성 영역과 항목은 이 프로그램에만 적용됩니다.'}</p>
               <button type="button" onClick={()=>updateDetails(managedProgram.id,items=>[...items,{id:crypto.randomUUID(),title:'새 영역',visible:true,hideWhenEmpty:false,elements:[]}])}>영역 추가</button>
               {detailSections(managedProgram).map((section,index)=><details key={section.id} className="program-detail-editor"><summary>{section.title || '제목 없음'}{section.visible===false?' (숨김)':''}</summary>
                 <label>영역 제목<input value={section.title || ''} onChange={e=>updateDetails(managedProgram.id,items=>items.map(item=>item.id===section.id?{...item,title:e.target.value}:item))}/></label>
@@ -962,13 +982,13 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     {cards.some(item => item.visible === false) && <div className="home-visual-toolbar"><span>숨겨진 카드:</span>{cards.filter(item => item.visible === false).map(item => <button key={item.id} type="button" onClick={() => (item.kind === 'category' ? categoryStore.current : programStore.current).update(item.id,{visible:true})}>{Array.isArray(item.title || item.name) ? (item.title || item.name).map(run=>run.text || '').join('') : (item.title || item.name)} 다시 표시</button>)}</div>}
     {(brand.visible === false || Object.values(sections).some(item=>item.visible === false)) && <div className="home-visual-toolbar"><span>숨겨진 영역:</span>{Object.entries(sections).filter(([,item])=>item.visible === false).map(([id,item])=><button key={id} type="button" onClick={()=>sectionsStore.current.update(id,{visible:true})}>{Array.isArray(item.title)?item.title.map(run=>run.text || '').join(''):item.title} 다시 표시</button>)}{brand.visible === false && <button type="button" onClick={()=>brandStore.current.update({visible:true})}>브랜드 소개 다시 표시</button>}</div>}
     <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '미리보기에서 링크는 방문자 화면처럼 작동합니다.'} 미리보기 배율: {Math.round(frameScale*100)}%{fontSize ? ` · 선택 글자 CSS 크기: ${fontSize}px` : ''}</p>
-    {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,digitalItems,brand,shared,sections})}</output>}
+    {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,digitalItems,galleryItems,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
     <div ref={preview} className="home-visual-preview" onDoubleClickCapture={imageDoubleClick} onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} galleryStore={galleryStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} onGalleryAdd={addGalleryArtwork} onGalleryCategoryAdd={addGalleryCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} />, frameDocument.getElementById('preview-root'))}
     </div>
     </div>
     </div>
@@ -982,7 +1002,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     {active && mode === 'edit' && selected && panelTarget && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{historyGroup.current=e.target.type==='range' ? `${selection?.selector}:${e.target.closest('label')?.textContent?.replace(/\d+%/g,'')}` : null;identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating home-visual-panel-tools" role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'digitalCategory' && <>
         <strong>카테고리 버튼</strong><small>이름과 디자인을 수정하고 버튼을 드래그해 순서를 바꾸세요.</small>
-        <label>이름 <input value={(sections.digital?.catalogCategories || defaultDigitalCategories).find(item=>item.id===anchor.dataset.digitalCategoryId)?.name || ''} onChange={e=>{flushPendingText();updateDigitalCategory(anchor.dataset.digitalCategoryId,{name:e.target.value});}} /></label>
+        <label>이름 <input value={(sections[catalogKey]?.catalogCategories || categoryDefaults).find(item=>item.id===anchor.dataset.digitalCategoryId)?.name || ''} onChange={e=>{flushPendingText();updateDigitalCategory(anchor.dataset.digitalCategoryId,{name:e.target.value});}} /></label>
         <label>글꼴 <select defaultValue="" onChange={e=>{setActiveStyleKeys(['fontFamily']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontFamily:e.target.value});}}><option value="">기본</option><option value="Pretendard, sans-serif">프리텐다드</option><option value="'Noto Serif KR', serif">Noto Serif KR</option><option value="'Nanum Gothic', sans-serif">나눔고딕</option></select></label>
         <label>글자 크기 <input type="number" min="16" max="80" defaultValue="18" onChange={e=>{setActiveStyleKeys(['fontSize']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontSize:`${Math.max(16,Math.min(80,Number(e.target.value)))}px`});}} /></label>
         <label>글자 굵기 <select defaultValue="" onChange={e=>{setActiveStyleKeys(['fontWeight']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontWeight:e.target.value});}}><option value="">기본</option><option value="500">500</option><option value="600">600</option><option value="700">700</option><option value="800">800</option></select></label>
@@ -992,7 +1012,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
         <label>테두리 두께 <input type="number" min="0" max="8" defaultValue="1" onChange={e=>{setActiveStyleKeys(['borderWidth']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{borderWidth:`${Math.max(0,Math.min(8,Number(e.target.value)))}px`});}} /></label>
         <label>둥글기 <input type="number" min="0" max="60" defaultValue="24" onChange={e=>{setActiveStyleKeys(['borderRadius']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{borderRadius:`${Math.max(0,Math.min(60,Number(e.target.value)))}px`});}} /></label>
         <button type="button" onClick={()=>{updateDigitalCategory(anchor.dataset.digitalCategoryId,{visible:false});setSelected(null);}}>카테고리 숨기기</button>
-        <button type="button" onClick={()=>{if(window.confirm('이 카테고리를 삭제할까요? 연결된 콘텐츠는 삭제되지 않습니다.')){const list=sectionsStore.current.getSnapshot().digital?.catalogCategories || defaultDigitalCategories;sectionsStore.current.update('digital',{catalogCategories:list.filter(item=>item.id!==anchor.dataset.digitalCategoryId)});setSelected(null);}}}>카테고리 삭제</button>
+        <button type="button" onClick={()=>{if(window.confirm(isGalleryPage?'이 카테고리를 삭제할까요? 연결된 작품은 삭제되지 않습니다.':'이 카테고리를 삭제할까요? 연결된 콘텐츠는 삭제되지 않습니다.')){const list=sectionsStore.current.getSnapshot()[catalogKey]?.catalogCategories || categoryDefaults;sectionsStore.current.update(catalogKey,{catalogCategories:list.filter(item=>item.id!==anchor.dataset.digitalCategoryId)});setSelected(null);}}}>카테고리 삭제</button>
 
       </>}
       {selected.kind === 'text' && <>
@@ -1012,7 +1032,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
         <label>세로 위치(px) <input key={'y:'+selection?.selector+':'+styleScope} type="number" min="-100" max="100" defaultValue={parseInt(anchor.style.getPropertyValue('--jt-image-y')) || 0} onChange={e=>{const n=Number(e.target.value);if(n>=-100&&n<=100){setActiveStyleKeys(['--jt-image-y']);setSelectedImageStyle({'--jt-image-y':n+'px',translate:'var(--jt-image-x, 0px) var(--jt-image-y, 0px)'});}}}/></label>
         <button type="button" onClick={() => { setActiveStyleKeys(['visibility']); const value = anchor.style.visibility === 'hidden' ? 'visible' : 'hidden'; const programId=anchor.closest('[data-program-id]')?.dataset.programId; if (anchor.matches('.jt-hero-feature-image')) setHeroStyle('image','visibility',value); else if(programId) setProgramStyle(programId,anchor.dataset.programStyle || 'image',{visibility:value}); else setCategoryImageStyle(anchor,{visibility:value}); }}>표시/숨김</button>
         <button type="button" onClick={() => { const original = originals.current.get(elementSelector(anchor)); if (original) { if (anchor.matches('.jt-hero-feature-image')) { const hero=heroStore.current.getSnapshot(); heroStore.current.update({image:{...hero.image,src:original.src},...clearStyleField(hero,'styles','deviceStyles','image')}); } else if(anchor.closest('[data-category-id]')) { const id=anchor.closest('[data-category-id]').dataset.categoryId; const item=categoryStore.current.getSnapshot().find(entry=>entry.id===id); categoryStore.current.update(id,{image:original.src,...clearStyleField(item,'fieldStyles','deviceFieldStyles','image')}); } else if(anchor.dataset.detailElementId && anchor.closest('[data-detail-section-id]')) { const programId=anchor.closest('[data-program-id]').dataset.programId, sectionId=anchor.closest('[data-detail-section-id]').dataset.detailSectionId; updateDetailElement(programId,sectionId,anchor.dataset.detailElementId,{url:original.src || ''}); } else if(anchor.closest('[data-program-id]')) { const wrapper=anchor.closest('.jt-featured-icon'); const id=anchor.closest('[data-program-id]').dataset.programId; const item=programStore.current.getSnapshot().find(entry=>entry.id===id);programStore.current.update(id,{iconUrl:original.src,...clearStyleField(item,'fieldStyles','deviceFieldStyles','image')}); if(!original.src) setSelected({kind:'placeholder',element:wrapper}); }  setImageSize(100); } }}>이미지 원본 초기화</button></>}
-      {selected.kind === 'placeholder' && <><strong>{isDigitalPage?'콘텐츠 이미지':'프로그램 이미지'}</strong><button type="button" onClick={() => { managedImageId.current = null; backgroundPending.current = false; picker.current?.click(); }}>이미지 선택</button></>}
+      {selected.kind === 'placeholder' && <><strong>{isGalleryPage?'작품 이미지':isDigitalPage?'콘텐츠 이미지':'프로그램 이미지'}</strong><button type="button" onClick={() => { managedImageId.current = null; backgroundPending.current = false; picker.current?.click(); }}>이미지 선택</button></>}
       {selected.kind === 'link' && <><strong>버튼 및 링크</strong>{!selected.linkOnly && <label>문구 <input value={linkText} onChange={e => setLinkText(e.target.value)} /></label>}
         <label>내부 메뉴 <select value={pages.some(([path]) => path === linkValue) ? linkValue : ''} onChange={e => setLinkValue(e.target.value)}><option value="">선택하세요</option>{pages.map(([path, name]) => <option key={path} value={path}>{name}</option>)}</select></label>
         <label>주소 <input value={linkValue} onChange={e => setLinkValue(e.target.value)} placeholder="https:// 또는 내부 주소" /></label>

@@ -240,3 +240,5 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 
 .jt-digital-video { margin:24px 0; }
 .jt-digital-video iframe,.jt-digital-video video { display:block; width:min(100%,800px); aspect-ratio:16/9; border:0; margin-top:16px; }
+
+.jt-gallery-lightbox{position:fixed;inset:0;z-index:9999;background:rgba(20,10,30,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:12px}.jt-gallery-lightbox img{max-width:100%;max-height:85vh;object-fit:contain}.jt-gallery-lightbox button{min-height:44px;padding:8px 24px;font:inherit}.jt-program-detail audio{max-width:100%}
