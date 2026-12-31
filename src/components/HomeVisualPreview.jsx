@@ -101,6 +101,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   if (!sectionsStore.current) sectionsStore.current = createHomeSectionsStore();
   const [managedId, setManagedId] = useState('');
   const managedImageId = useRef(null);
+  const galleryBatchPicker = useRef(null);
+  const galleryBatchTarget = useRef(null);
+  const galleryMediaPicker = useRef(null);
+  const galleryMediaTarget = useRef(null);
   const [viewport, setViewport] = useState('desktop');
   const [styleScope, setStyleScope] = useState('desktop');
   const [revision, setRevision] = useState(0);
@@ -159,7 +163,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const galleryItems = useSyncExternalStore(galleryStore.current.subscribe, galleryStore.current.getSnapshot);
   const brand = useSyncExternalStore(brandStore.current.subscribe, brandStore.current.getSnapshot);
   const sections = useSyncExternalStore(sectionsStore.current.subscribe, sectionsStore.current.getSnapshot);
-  const managedProgram = programs.find(item => item.id === managedId) || programs[0];
+  const galleryDetailId = editorPage.startsWith('/gallery/') ? decodeURIComponent(editorPage.slice('/gallery/'.length)) : null;
+  const managedProgram = programs.find(item => item.id === galleryDetailId) || programs.find(item => item.id === managedId) || programs[0];
   const isHomePage = editorPage === '/';
   const isCatalogPage = editorPage === '/apps' || editorPage === '/digital' || editorPage === '/gallery';
   const isDetailPage = editorPage.startsWith('/apps/') || editorPage.startsWith('/digital/') || editorPage.startsWith('/gallery/');
@@ -402,8 +407,15 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       if(destination.id)setManagedId(destination.id);setEditorPage(destination.path);return;
     }
     if (target.isContentEditable) { if (target.closest('a[href],area[href]')) event.preventDefault(); event.stopPropagation(); return; }
-    const galleryVideo=target.closest('[data-gallery-video-edit]');
-    if(isGalleryPage && galleryVideo){event.preventDefault();event.stopPropagation();setSelected({kind:'galleryVideo',element:galleryVideo});return;}
+    const galleryBatch=target.closest('[data-gallery-batch-insert]');if(isGalleryPage && galleryBatch){flushPendingText();event.preventDefault();event.stopPropagation();galleryBatchTarget.current={sectionId:galleryBatch.dataset.gallerySectionId,beforeId:galleryBatch.dataset.galleryBeforeId};galleryBatchPicker.current?.click();return;}
+    if(isGalleryPage && target.closest('[data-gallery-insert]')){flushPendingText();return;}
+    if(isGalleryPage && target.closest('[data-gallery-view-image],.jt-gallery-lightbox'))return;
+    const blockSelect=target.closest('[data-gallery-block-select]');if(isGalleryPage && blockSelect){event.preventDefault();event.stopPropagation();setSelected({kind:'galleryBlock',element:blockSelect.closest('[data-gallery-block]')});return;}
+    const galleryFilter=target.closest('[data-gallery-filter]');
+    if(isGalleryPage && galleryFilter){if(target.closest('[data-gallery-category-edit]')){event.preventDefault();event.stopPropagation();setSelected({kind:'digitalCategory',element:galleryFilter});}return;}
+    if(isGalleryPage && target.closest('audio,video'))return;
+    const galleryVideo=target.closest('[data-gallery-video-edit]'),galleryAudio=target.closest('[data-gallery-audio-edit]');
+    if(isGalleryPage && (galleryVideo || galleryAudio)){event.preventDefault();event.stopPropagation();const element=galleryVideo || galleryAudio,sectionId=element.closest('[data-detail-section-id]')?.dataset.detailSectionId,elementId=element.closest('[data-detail-element-id]')?.dataset.detailElementId,entry=managedProgram?.detail?.sections?.find(section=>section.id===sectionId)?.elements?.find(item=>item.id===elementId);setLinkValue(entry?.url || (!elementId?managedProgram?.detail?.videoUrl:'') || '');setSelected({kind:galleryVideo?'galleryVideo':'galleryAudio',element});return;}
     const digitalCategory=target.closest('[data-digital-category-id]');
     if (isCreativePage && digitalCategory) {
       event.preventDefault(); event.stopPropagation();
@@ -464,7 +476,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const categoryId=element.closest('[data-category-id]')?.dataset.categoryId;
     if(categoryId && element.dataset.categoryField) return {scope:'category',id:categoryId,field:element.dataset.categoryField};
     const programId=element.closest('[data-program-id]')?.dataset.programId;
-    if(programId && element.dataset.programField) return {scope:'program',id:programId,field:element.dataset.programField};
+    if(programId && element.dataset.programField) return {scope:'program',id:programId,field:element.dataset.programField,store:isGalleryPage?'gallery':isDigitalPage?'digital':'programs'};
     if(element.dataset.brandField) return {scope:'brand',field:element.dataset.brandField};
     const sectionId=element.closest('[data-section-id]')?.dataset.sectionId;
     if(sectionId && element.dataset.sectionField) return {scope:'section',id:sectionId,field:element.dataset.sectionField};
@@ -480,9 +492,13 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     if(scope==='digitalCategory') updateDigitalCategory(id,{name:plainText(runs)});
     else if(scope==='hero') heroStore.current.update({[field]:runs});
     else if(scope==='category') categoryStore.current.update(id,{[field]:runs});
-    else if(scope==='program' && field.startsWith('detail:')) { const parts=field.split(':'); if(parts.length===3)updateDetails(id,sections=>sections.map(section=>section.id===parts[1]?{...section,title:plainText(runs)}:section));else updateDetailElement(id,parts[1],parts[2],{text:runs}); }
-    else if(scope==='program' && field.startsWith('meta:')) { const item=programStore.current.getSnapshot().find(entry=>entry.id===id); if(item) programStore.current.update(id,{detail:{...item.detail,[field.slice(5)]:runs}}); }
-    else if(scope==='program') programStore.current.update(id,{[field]:runs});
+    else if(scope==='program') {
+      const store=({gallery:galleryStore.current,digital:digitalStore.current,programs:appProgramStore.current})[target.store] || [galleryStore.current,digitalStore.current,appProgramStore.current].find(candidate=>candidate.getSnapshot().some(entry=>entry.id===id));
+      const item=store?.getSnapshot().find(entry=>entry.id===id);if(!item)return;
+      if(field.startsWith('detail:')){const parts=field.split(':'),sections=Array.isArray(item.detail?.sections)?item.detail.sections:getDetailSections(item);store.update(id,{detail:{...item.detail,sections:sections.map(section=>section.id!==parts[1]?section:parts.length===3?{...section,title:plainText(runs)}:{...section,elements:(section.elements || []).map(element=>element.id===parts[2]?{...element,text:runs}:element)})}});}
+      else if(field.startsWith('meta:'))store.update(id,{detail:{...item.detail,[field.slice(5)]:runs}});
+      else store.update(id,{[field]:runs});
+    }
     else if(scope==='brand') brandStore.current.update({[field]:runs});
     else if(scope==='section') sectionsStore.current.update(id,{[field]:runs});
     else if(scope==='footer') sharedStore.current.updateSection('footer',{[field]:runs});
@@ -509,6 +525,24 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || !event.target.isContentEditable) return;
     event.preventDefault();
     event.target.ownerDocument.execCommand('insertLineBreak');
+  }
+  function addGalleryFiles(files,sectionId,beforeId) {
+    flushPendingText();const id=managedProgram?.id;if(!id || !files?.length)return;
+    const allowed=[];
+    for(const file of files){const type=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':null;if(!type || file.size>50*1024*1024 || (type!=='image' && !document.createElement(type).canPlayType(file.type))){window.alert('지원되는 이미지·영상·음악 파일만 등록할 수 있으며, 파일당 최대 크기는 50MB입니다.');continue;}allowed.push({file,type});}
+    if(!allowed.length)return;
+    const groupId=allowed.filter(entry=>entry.type==='image').length>1?crypto.randomUUID():null;const entries=allowed.map(({file,type})=>{const url=URL.createObjectURL(file);urls.current.push(url);imageFiles.current.set(url,file);return {id:crypto.randomUUID(),type,url,text:'',visible:true,...(type==='image' && groupId?{groupId}:{})};});
+    updateDetails(id,sections=>{let next=[...sections],section=next.find(item=>item.id===sectionId) || next.at(-1);if(!section){section={id:crypto.randomUUID(),title:'',visible:true,hideWhenEmpty:false,elements:[]};next.push(section);}const elements=[...(section.elements || [])],at=beforeId?elements.findIndex(item=>item.id===beforeId):-1;elements.splice(at<0?elements.length:at,0,...entries);return next.map(item=>item.id===section.id?{...item,elements}:item);});
+  }
+  function replaceGalleryMedia(event) {
+    const file=event.target.files?.[0],target=galleryMediaTarget.current;event.target.value='';
+    if(!file || !target)return;
+    if(!file.type.startsWith(target.kind+'/') || !document.createElement(target.kind).canPlayType(file.type)){window.alert('이 브라우저에서 재생할 수 있는 영상 또는 음악 파일을 선택해 주세요.');return;}
+    if(file.size>50*1024*1024){window.alert('로컬 임시 저장은 파일당 50MB까지 지원합니다.');return;}
+    const url=URL.createObjectURL(file);urls.current.push(url);imageFiles.current.set(url,file);
+    if(target.elementId)updateDetailElement(target.programId,target.sectionId,target.elementId,{url});
+    else {const item=programStore.current.getSnapshot().find(entry=>entry.id===target.programId);if(item)programStore.current.update(item.id,{detail:{...item.detail,videoUrl:url}});}
+    galleryMediaTarget.current=null;
   }
   function replaceImage(event) {
     const file = event.target.files?.[0];
@@ -602,6 +636,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     if(card.dataset.categoryId) categoryStore.current.remove(card.dataset.categoryId); else if(card.dataset.programId) programStore.current.remove(card.dataset.programId);  setSelected(null); refreshCards();
   }
   function dragStart(event) {
+    const galleryBlock=event.target.closest('[data-gallery-block]');if(isGalleryPage && galleryBlock && !event.target.isContentEditable){dragged.current={type:'galleryBlock',id:galleryBlock.dataset.galleryBlock,sectionId:galleryBlock.dataset.gallerySection};event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','gallery-block');return;}
     const item = event.target.closest('.jt-explore-card, .jt-featured-card');
     const type = item?.dataset.categoryId ? 'category' : item?.dataset.programId ? 'program' : null;
     if (!type || event.target.isContentEditable) { event.preventDefault(); return; }
@@ -609,6 +644,24 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'card');
   }
   function drop(event) {
+    if(isGalleryPage && isDetailPage && event.dataTransfer.files?.length && event.target.closest('.jt-detail-sections')){event.preventDefault();event.stopPropagation();const block=event.target.closest('[data-gallery-block]');addGalleryFiles(Array.from(event.dataTransfer.files),block?.dataset.gallerySection,block?.dataset.galleryBlock);return;}
+    const block=event.target.closest('[data-gallery-block]'),sourceBlock=dragged.current;
+    if(isGalleryPage && block && sourceBlock?.type==='galleryBlock'){
+      event.preventDefault();event.stopPropagation();flushPendingText();const targetId=block.dataset.galleryBlock,targetSection=block.dataset.gallerySection;
+      if(targetId!==sourceBlock.id && managedProgram){
+        const item=programStore.current.getSnapshot().find(entry=>entry.id===managedProgram.id),sections=detailSections(item);
+        const source=sections.find(section=>section.id===sourceBlock.sectionId),entry=source?.elements?.find(element=>element.id===sourceBlock.id);
+        const destination=sections.find(section=>section.id===targetSection);
+        if(item && entry && destination?.elements?.some(element=>element.id===targetId)){
+          const clean=sections.map(section=>section.id===sourceBlock.sectionId?{...section,elements:section.elements.filter(element=>element.id!==entry.id)}:section);
+          const after=event.clientY>block.getBoundingClientRect().top+block.getBoundingClientRect().height/2;
+          const next=clean.map(section=>{if(section.id!==targetSection)return section;const elements=[...section.elements],index=elements.findIndex(element=>element.id===targetId);elements.splice(index+(after?1:0),0,entry);return {...section,elements};});
+          const oldPrefix='detail:'+sourceBlock.sectionId+':'+entry.id+':',newPrefix='detail:'+targetSection+':'+entry.id+':';
+          const moveStyles=fields=>Object.fromEntries(Object.entries(fields || {}).map(([key,value])=>[key.startsWith(oldPrefix)?newPrefix+key.slice(oldPrefix.length):key,value]));
+          programStore.current.update(item.id,{detail:{...item.detail,sections:next},fieldStyles:moveStyles(item.fieldStyles),deviceFieldStyles:Object.fromEntries(Object.entries(item.deviceFieldStyles || {}).map(([device,styles])=>[device,moveStyles(styles)]))});
+        }
+      }dragged.current=null;setSelected(null);return;
+    }
     const target = event.target.closest('.jt-explore-card, .jt-featured-card');
     const source = dragged.current;
     const type = target?.dataset.categoryId ? 'category' : target?.dataset.programId ? 'program' : null;
@@ -689,7 +742,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   };
   imageInteraction.current={anchor,selected,styleScope,viewport,setSelectedImageStyle,setHeroStyles,setImageSize,setActiveStyleKeys};
   useLayoutEffect(()=>{
-    if(!active || mode!=='edit' || selected?.kind!=='image' || !anchor || !frameDocument){setImageBox(null);return;}
+    if(!active || mode!=='edit' || !['image','mediaSize'].includes(selected?.kind) || !anchor || !frameDocument){setImageBox(null);return;}
     const view=frameDocument.defaultView;
     const update=()=>{if(!anchor.isConnected){setImageBox(null);return;}const box=anchor.getBoundingClientRect();const next={left:box.left,top:box.top,width:box.width,height:box.height,visible:box.bottom>0&&box.right>0&&box.top<view.innerHeight&&box.left<view.innerWidth};setImageBox(old=>old&&Object.keys(next).every(k=>old[k]===next[k])?old:next);};
     update();const resize=new ResizeObserver(update),mutation=new MutationObserver(update);resize.observe(anchor);mutation.observe(anchor,{attributes:true,attributeFilter:['style','src','class']});view.addEventListener('scroll',update,true);view.addEventListener('resize',update);
@@ -698,12 +751,12 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   useEffect(()=>{
     if(!frameDocument || !active || mode!=='edit')return;
     const down=event=>{
-      const state=imageInteraction.current, target=event.target,handle=target.closest?.('[data-image-resize]');
-      if(!state?.anchor || state.selected?.kind!=='image' || event.button!==0 || event.detail>1 || (!handle && target!==state.anchor))return;
+      const state=imageInteraction.current, target=event.target,handle=target.closest?.('[data-image-resize],[data-media-move]');
+      if(!state?.anchor || !['image','mediaSize'].includes(state.selected?.kind) || event.button!==0 || event.detail>1 || (!handle && target!==state.anchor))return;
       const image=state.anchor, rect=image.getBoundingClientRect(), parent=image.parentElement?.getBoundingClientRect();
       const oldX=parseFloat(image.style.getPropertyValue('--jt-image-x'))||0,oldY=parseFloat(image.style.getPropertyValue('--jt-image-y'))||0;
       const scale=parseFloat(image.style.getPropertyValue('--editor-image-scale') || image.style.getPropertyValue('scale')) || 1;
-      imageGesture.current={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,oldX,oldY,scale,rect,parent,direction:handle?.dataset.imageResize || 'move',moved:false,target};
+      imageGesture.current={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,oldX,oldY,scale,rect,parent,startWidth:Math.max(20,Math.min(100,100*rect.width/(parent?.width || rect.width))),direction:handle?.dataset.imageResize || 'move',moved:false,target};
       historyGroup.current='gesture:'+crypto.randomUUID();
       try{target.setPointerCapture(event.pointerId);}catch{} event.preventDefault();event.stopPropagation();
     };
@@ -720,9 +773,10 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       } else {
         const dir=gesture.direction,h=dir.includes('e')?dx/gesture.rect.width:dir.includes('w')?-dx/gesture.rect.width:0,v=dir.includes('s')?dy/gesture.rect.height:dir.includes('n')?-dy/gesture.rect.height:0;
         const delta=Math.abs(h)>=Math.abs(v)?h:v,hero=state.anchor.matches('.jt-hero-feature-image'),value=Math.max(50,Math.min(hero?120:150,Math.round(gesture.scale*(1+delta)*100))),scale=value/100;
-        if(hero)state.setHeroStyles('image',{'--editor-image-scale':String(scale),width:`${Math.min(100,value*0.88).toFixed(2)}%`,'max-width':'100%',scale:'1','clip-path':'none'});
+        if(state.selected?.kind==='mediaSize'){const width=Math.max(20,Math.min(100,Math.round(gesture.startWidth*(1+delta))));state.setSelectedImageStyle({width:width+'%','max-width':'100%',scale:'1','clip-path':'none'});state.setImageSize(width);}
+        else if(hero)state.setHeroStyles('image',{'--editor-image-scale':String(scale),width:`${Math.min(100,value*0.88).toFixed(2)}%`,'max-width':'100%',scale:'1','clip-path':'none'});
         else {const inset=value>100?`${((1-1/scale)*50).toFixed(4)}%`:'0%';state.setSelectedImageStyle({scale:String(scale),'clip-path':value>100?`inset(${inset})`:'none'});}
-        state.setActiveStyleKeys(hero?['--editor-image-scale','width','max-width','scale','clip-path']:['scale','clip-path']);state.setImageSize(value);
+        state.setActiveStyleKeys(state.selected?.kind==='mediaSize'?['width','max-width']:hero?['--editor-image-scale','width','max-width','scale','clip-path']:['scale','clip-path']);if(state.selected?.kind!=='mediaSize')state.setImageSize(value);
       }
       event.preventDefault();event.stopPropagation();
     };
@@ -736,7 +790,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const clear=()=>frameDocument.querySelectorAll('[data-editor-category-drop]').forEach(node=>node.removeAttribute('data-editor-category-drop'));
     const down=event=>{
       const button=event.target.closest?.('[data-editor-category-id]');
-      if(!button || !button.draggable || event.button!==0)return;
+      if(!button || !button.draggable || event.button!==0 || event.target.closest?.('[data-gallery-category-edit]'))return;
       categoryGesture.current={pointer:event.pointerId,id:button.dataset.editorCategoryId,scope:button.dataset.editorCategoryScope,startX:event.clientX,startY:event.clientY,moved:false,target:null,after:false};
       try{button.setPointerCapture(event.pointerId);}catch{}
       event.preventDefault();
@@ -767,6 +821,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   },[frameDocument,active,mode]);
   const imageDoubleClick=event=>{
     if(mode!=='edit')return;
+    const media=event.target.closest?.('video,audio,[data-gallery-video-edit],[data-gallery-audio-edit]');
+    if(isGalleryPage && media){const id=media.closest('[data-program-id]')?.dataset.programId,sectionId=media.closest('[data-detail-section-id]')?.dataset.detailSectionId,elementId=media.closest('[data-detail-element-id]')?.dataset.detailElementId;if(id){event.preventDefault();event.stopPropagation();galleryMediaTarget.current={programId:id,sectionId,elementId,kind:media.matches('audio,[data-gallery-audio-edit]')?'audio':'video'};galleryMediaPicker.current?.click();}return;}
     const target=event.target.closest?.('img,.jt-featured-icon,.jt-detail-image,.jt-detail-empty-image');
     if(!target)return;
     event.preventDefault();event.stopPropagation();managedImageId.current=null;backgroundPending.current=false;
@@ -822,7 +878,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       programStore.current.update(id,{deviceCardStyles:{...item.deviceCardStyles,[deviceScope]:clearDeviceFlat(item.deviceCardStyles?.[deviceScope])}});return;
     }
     if(categoryId){const item=categoryStore.current.getSnapshot().find(x=>x.id===categoryId);const field=element.dataset.categoryField || (element.matches('img')?'image':null);if(field)categoryStore.current.update(categoryId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
-    if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=element.dataset.programField || (element.matches('img')?(element.dataset.programStyle || 'image'):element.matches('.jt-featured-link,.jt-primary,.jt-secondary')?(element.dataset.programStyle || 'link'):null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
+    if(programId){const item=programStore.current.getSnapshot().find(x=>x.id===programId);const field=element.dataset.programField || (selected.kind==='mediaSize'?element.dataset.programStyle:null) || (element.matches('img')?(element.dataset.programStyle || 'image'):element.matches('.jt-featured-link,.jt-primary,.jt-secondary')?(element.dataset.programStyle || 'link'):null);if(field)programStore.current.update(programId,clearDeviceGroup(item,'deviceFieldStyles',field));return;}
     const heroField=element.dataset.heroField || (element.matches('.jt-hero-feature-image')?'image':element.dataset.heroButton?'button-'+element.dataset.heroButton:null);
     if(heroField){heroStore.current.update(clearDeviceGroup(heroStore.current.getSnapshot(),'deviceStyles',heroField));return;}
     const brandField=element.dataset.brandField || (element.dataset.brandStyle==='button'?'button':null);
@@ -842,7 +898,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const categoryId=modeledAnchor.closest('[data-category-id]')?.dataset.categoryId;
     const programId=modeledAnchor.closest('[data-program-id]')?.dataset.programId;
     if(categoryId){const item=categories.find(entry=>entry.id===categoryId);if(selected.kind==='card')return item?.deviceCardStyles?.[deviceScope] || {};const field=modeledAnchor.dataset.categoryField || (modeledAnchor.matches('img')?'image':null);return item?.deviceFieldStyles?.[deviceScope]?.[field] || {};}
-    if(programId){const item=programs.find(entry=>entry.id===programId);if(selected.kind==='card')return item?.deviceCardStyles?.[deviceScope] || {};const field=modeledAnchor.dataset.programField || (modeledAnchor.matches('img')?(modeledAnchor.dataset.programStyle || 'image'):modeledAnchor.matches('.jt-featured-link,.jt-primary,.jt-secondary')?(modeledAnchor.dataset.programStyle || 'link'):null);return item?.deviceFieldStyles?.[deviceScope]?.[field] || {};}
+    if(programId){const item=programs.find(entry=>entry.id===programId);if(selected.kind==='card')return item?.deviceCardStyles?.[deviceScope] || {};const field=modeledAnchor.dataset.programField || (selected.kind==='mediaSize'?modeledAnchor.dataset.programStyle:null) || (modeledAnchor.matches('img')?(modeledAnchor.dataset.programStyle || 'image'):modeledAnchor.matches('.jt-featured-link,.jt-primary,.jt-secondary')?(modeledAnchor.dataset.programStyle || 'link'):null);return item?.deviceFieldStyles?.[deviceScope]?.[field] || {};}
     const heroField=modeledAnchor.dataset.heroField || (modeledAnchor.matches('.jt-hero-feature-image')?'image':modeledAnchor.dataset.heroButton?'button-'+modeledAnchor.dataset.heroButton:null);
     if(heroField)return hero.deviceStyles?.[deviceScope]?.[heroField] || {};
     const brandField=modeledAnchor.dataset.brandField || (modeledAnchor.dataset.brandStyle==='button'?'button':null);
@@ -937,10 +993,12 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
             {isCatalogPage && !isCreativePage && <label>이용 상태<select value={managedProgram.status || ''} onChange={e=>programStore.current.update(managedProgram.id,{status:e.target.value || null})}><option value="">확인 중</option><option value="development">개발 중</option><option value="beta">베타 테스트</option><option value="upcoming">출시 예정</option><option value="released">정식 출시</option></select></label>}
             {isDetailPage && !isCreativePage && <details><summary>상세 페이지 내용</summary>{[['overview','프로그램 소개'],['features','주요 기능'],['audience','추천 이용 대상'],['usage','사용 방법'],['pricing','이용 요금 및 라이선스'],['requirements','설치 환경'],['faq','FAQ']].map(([key,label])=><label key={key}>{label}<textarea rows="3" value={plainText(managedProgram.detail?.[key])} onChange={e=>updateLegacyDetail(managedProgram.id,key,e.target.value)}/></label>)}{[['videoUrl','소개 영상 주소'],['trialUrl','무료 체험 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input type="url" placeholder="https://" value={managedProgram.detail?.[key] || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}<small>미입력 또는 올바르지 않은 주소는 표시되지 않습니다.</small></details>}
             {isCatalogPage && isGalleryPage && <label>카테고리<select value={managedProgram.category || ''} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}><option value="">선택 안 함</option>{(sections.gallery?.catalogCategories || defaultGalleryCategories).map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label>}
+            {isDetailPage && isGalleryPage && <details><summary>작품 기본 표시</summary><button type="button" onClick={()=>galleryBatchPicker.current?.click()}>이미지·영상·음악 파일 추가</button><small>여러 파일 선택 또는 본문에 끌어 놓기 · 파일당 최대 50MB</small><label><input type="checkbox" checked={managedProgram.detail?.showHero!==false} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,showHero:e.target.checked}})}/> 대표 이미지 표시</label><label><input type="checkbox" checked={!!managedProgram.detail?.showDate} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,showDate:e.target.checked}})}/> 작성일 표시</label><label>작성일 <input type="date" value={managedProgram.detail?.date || ''} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,date:e.target.value}})}/></label><details><summary>숨긴 본문 항목</summary>{detailSections(managedProgram).flatMap(section=>(section.elements || []).filter(element=>element.visible===false).map(element=><button key={element.id} type="button" onClick={()=>updateDetailElement(managedProgram.id,section.id,element.id,{visible:true})}>{({text:'본문',heading:'소제목',image:'이미지',video:'영상',audio:'음악',button:'링크',divider:'구분선'})[element.type] || '항목'} 다시 표시</button>))}</details></details>}
             {isDetailPage && isGalleryPage && <details><summary>작품 영상·음악·링크</summary>{[['videoUrl','영상 주소'],['audioUrl','음악 주소'],['externalUrl','외부 작품 주소']].map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram.detail?.[key])} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}</details>}
             {isCatalogPage && isDigitalPage && <><label>카테고리<select value={managedProgram.category || ''} onChange={e=>programStore.current.update(managedProgram.id,{category:e.target.value})}><option value="">선택 안 함</option>{(sections.digital?.catalogCategories || defaultDigitalCategories).map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>무료·유료<select value={managedProgram.priceType || ''} onChange={e=>programStore.current.update(managedProgram.id,{priceType:e.target.value})}><option value="">미정</option><option value="free">무료</option><option value="paid">유료</option></select></label><label>가격(원)<input type="number" min="0" value={managedProgram.price ?? ''} onChange={e=>programStore.current.update(managedProgram.id,{price:e.target.value===''?null:Number(e.target.value)})}/></label></>}
             {isDetailPage && isDigitalPage && <details><summary>콘텐츠 이용 정보</summary>{[['fileFormats','제공 파일 형식'],['pricing','가격 및 이용 안내'],['videoUrl','영상 미리보기 주소'],['purchaseUrl','구매 주소'],['downloadUrl','다운로드 주소']].map(([key,label])=><label key={key}>{label}<input value={plainText(managedProgram.detail?.[key])} onChange={e=>programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,[key]:e.target.value}})}/></label>)}</details>}
-            {isDetailPage && <details open><summary>상세 페이지 구성 편집</summary>
+            {isDetailPage && isGalleryPage && <details><summary>기존 구성 영역 관리</summary><button type="button" onClick={()=>updateDetails(managedProgram.id,items=>[...items,{id:crypto.randomUUID(),title:'새 영역',visible:true,hideWhenEmpty:false,elements:[]}])}>영역 추가</button>{detailSections(managedProgram).map((section,index,all)=><details key={section.id}><summary>{section.title || '본문 영역'}{section.visible===false?' (숨김)':''}</summary><label>영역 제목<input value={section.title || ''} onChange={e=>updateDetails(managedProgram.id,items=>items.map(item=>item.id===section.id?{...item,title:e.target.value}:item))}/></label><label><input type="checkbox" checked={section.visible!==false} onChange={e=>updateDetails(managedProgram.id,items=>items.map(item=>item.id===section.id?{...item,visible:e.target.checked}:item))}/> 영역 표시</label><label><input type="checkbox" checked={!!section.hideWhenEmpty} onChange={e=>updateDetails(managedProgram.id,items=>items.map(item=>item.id===section.id?{...item,hideWhenEmpty:e.target.checked}:item))}/> 내용이 없으면 숨기기</label><div className="home-visual-group-actions"><button type="button" disabled={index===0} onClick={()=>updateDetails(managedProgram.id,items=>shift(items,section.id,-1))}>앞으로</button><button type="button" disabled={index===all.length-1} onClick={()=>updateDetails(managedProgram.id,items=>shift(items,section.id,1))}>뒤로</button><button type="button" onClick={()=>updateDetails(managedProgram.id,items=>{const copy=structuredClone(section);copy.id=crypto.randomUUID();copy.elements=(copy.elements || []).map(element=>({...element,id:crypto.randomUUID()}));return [...items.slice(0,index+1),copy,...items.slice(index+1)];})}>영역 복제</button><button type="button" onClick={()=>{if(window.confirm('이 영역을 로컬 초안에서 삭제할까요?'))updateDetails(managedProgram.id,items=>items.filter(item=>item.id!==section.id));}}>영역 삭제</button></div><details><summary>영역 디자인</summary><label>배경색<input type="color" defaultValue="#ffffff" onChange={e=>setProgramStyle(managedProgram.id,'detail:'+section.id+':section',{'background-color':e.target.value})}/></label><label>테두리 색<input type="color" defaultValue="#d8c9e6" onChange={e=>setProgramStyle(managedProgram.id,'detail:'+section.id+':section',{'border-color':e.target.value,'border-style':'solid','border-width':'1px'})}/></label><label>여백(px)<input type="number" min="0" max="100" onChange={e=>{const value=Number(e.target.value);if(value>=0&&value<=100)setProgramStyle(managedProgram.id,'detail:'+section.id+':section',{padding:value+'px'});}}/></label></details></details>)}</details>}
+            {isDetailPage && !isGalleryPage && <details open><summary>상세 페이지 구성 편집</summary>
               <p>{isGalleryPage?'구성 영역과 항목은 이 작품에만 적용됩니다.':isDigitalPage?'구성 영역과 항목은 이 콘텐츠에만 적용됩니다.':'구성 영역과 항목은 이 프로그램에만 적용됩니다.'}</p>
               <button type="button" onClick={()=>updateDetails(managedProgram.id,items=>[...items,{id:crypto.randomUUID(),title:'새 영역',visible:true,hideWhenEmpty:false,elements:[]}])}>영역 추가</button>
               {detailSections(managedProgram).map((section,index)=><details key={section.id} className="program-detail-editor"><summary>{section.title || '제목 없음'}{section.visible===false?' (숨김)':''}</summary>
@@ -986,7 +1044,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     <p>{mode === 'edit' ? '임시 저장은 이 브라우저에서만 유지됩니다. 공개·버전 복원은 아직 연결되지 않았습니다.' : '미리보기에서 링크는 방문자 화면처럼 작동합니다.'} 미리보기 배율: {Math.round(frameScale*100)}%{fontSize ? ` · 선택 글자 CSS 크기: ${fontSize}px` : ''}</p>
     {testFrame && <output hidden data-testid="editor-draft-snapshot">{JSON.stringify({hero,categories,programs,digitalItems,galleryItems,brand,shared,sections})}</output>}
     <input ref={picker} type="file" accept="image/*" hidden onChange={replaceImage} />
-    <div ref={preview} className="home-visual-preview" onDoubleClickCapture={imageDoubleClick} onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && dragged.current) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
+    <input ref={galleryBatchPicker} type="file" accept="image/*,video/mp4,video/webm,video/ogg,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm" multiple hidden onChange={event=>{const target=galleryBatchTarget.current;addGalleryFiles(Array.from(event.target.files || []),target?.sectionId,target?.beforeId);galleryBatchTarget.current=null;event.target.value='';}} />
+    <input ref={galleryMediaPicker} type="file" accept="video/mp4,video/webm,video/ogg,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm" hidden onChange={replaceGalleryMedia} />
+    <div ref={preview} className="home-visual-preview" onDoubleClickCapture={imageDoubleClick} onClickCapture={select} onCompositionStartCapture={() => {composing.current=true;}} onCompositionEndCapture={() => {composing.current=false;scheduleDraft.current();}} onInputCapture={event => { if (event.target.isContentEditable) { const target=describeText(event.target); if(target) pendingText.current={target,runs:readHeroText(event.target)}; onDirtyChange(true);scheduleDraft.current(); } }} onBlurCapture={finish} onKeyDownCapture={keyDown} onDragStartCapture={mode === 'edit' ? dragStart : undefined} onDragOverCapture={event => { if (mode === 'edit' && (dragged.current || (isGalleryPage && isDetailPage && Array.from(event.dataTransfer.types).includes('Files') && event.target.closest('.jt-detail-sections')))) event.preventDefault(); }} onDropCapture={mode === 'edit' ? drop : undefined} onDragEndCapture={() => { dragged.current = null; }}>
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
@@ -994,7 +1054,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     </div>
     </div>
     </div>
-    {active && mode==='edit' && selected?.kind==='image' && imageBox?.visible && frameDocument?.body && createPortal(<div className="home-image-selection" data-image-handles="true" style={{left:imageBox.left,top:imageBox.top,width:imageBox.width,height:imageBox.height}} aria-label="선택한 이미지">
+    {active && mode==='edit' && ['image','mediaSize'].includes(selected?.kind) && imageBox?.visible && frameDocument?.body && createPortal(<div className="home-image-selection" data-image-handles="true" style={{left:imageBox.left,top:imageBox.top,width:imageBox.width,height:imageBox.height}} aria-label="선택한 이미지">
+      {selected.kind==='mediaSize' && <span className="home-media-move" data-media-move title="영상 위치 이동">이동</span>}
       {['nw','n','ne','e','se','s','sw','w'].map(direction=><span key={direction} className={'home-image-handle handle-'+direction} data-image-resize={direction} title="이미지 크기 조절"/>)}
     </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && navigationTarget && navigationPosition.visible && frameDocument?.body && createPortal(<div className="home-editor-link-actions" data-editor-nav-actions="true" style={{top:navigationPosition.top,left:navigationPosition.left}} onPointerDown={event=>event.preventDefault()}>
@@ -1002,7 +1063,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <button type="button" title="이 페이지 편집" aria-label="이 페이지 편집" onClick={event=>{event.preventDefault();event.stopPropagation();navigateInEditor();}}>↗</button>
     </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && panelTarget && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{historyGroup.current=e.target.type==='range' ? `${selection?.selector}:${e.target.closest('label')?.textContent?.replace(/\d+%/g,'')}` : null;identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating home-visual-panel-tools" role="toolbar" aria-label="선택한 요소 편집 도구">
-      {selected.kind === 'galleryVideo' && <><strong>작품 영상</strong><label>영상 주소 <input type="url" value={managedProgram?.detail?.videoUrl || ''} onChange={e=>{if(managedProgram)programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,videoUrl:e.target.value}});}} placeholder="https://" /></label></>}
+      {['galleryVideo','galleryAudio'].includes(selected.kind) && <><strong>{selected.kind==='galleryVideo'?'작품 영상':'작품 음악'}</strong><label>외부 주소 <input type="url" value={linkValue} onChange={e=>setLinkValue(e.target.value)} placeholder="https://" /></label><button type="button" onClick={()=>{const sectionId=anchor.closest('[data-detail-section-id]')?.dataset.detailSectionId,elementId=anchor.closest('[data-detail-element-id]')?.dataset.detailElementId;if(!managedProgram)return;if(elementId)updateDetailElement(managedProgram.id,sectionId,elementId,{url:linkValue});else programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,videoUrl:linkValue}});}}>주소 적용</button><button type="button" onClick={()=>{galleryMediaTarget.current={programId:managedProgram.id,sectionId:anchor.closest('[data-detail-section-id]')?.dataset.detailSectionId,elementId:anchor.closest('[data-detail-element-id]')?.dataset.detailElementId,kind:selected.kind==='galleryVideo'?'video':'audio'};galleryMediaPicker.current?.click();}}>파일 선택</button><small>로컬 임시 저장: 파일당 최대 50MB</small>{selected.kind==='galleryVideo' && anchor.closest('[data-gallery-media-resize]') && <button type="button" onClick={()=>setSelected({kind:'mediaSize',element:anchor.closest('[data-gallery-media-resize]')})}>영상 위치·크기 조절</button>}</>}
+      {selected.kind === 'mediaSize' && <><strong>영상 위치·크기</strong><small>영상 위의 이동 손잡이와 테두리 점을 끌어 조절하세요. 가로세로 비율은 유지됩니다.</small><label>너비 (%) <input type="number" min="20" max="100" defaultValue={Math.round(parseFloat(anchor.style.width)||100)} onChange={e=>{const value=Number(e.target.value);if(value>=20&&value<=100){setActiveStyleKeys(['width','max-width']);setSelectedImageStyle({width:value+'%','max-width':'100%'});}}}/></label><button type="button" onClick={()=>{const button=anchor.querySelector('[data-gallery-video-edit]');if(button)setSelected({kind:'galleryVideo',element:button});}}>영상 주소·파일 설정</button></>}
+      {selected.kind === 'galleryBlock' && <><strong>본문 항목</strong><button type="button" onClick={()=>{const sectionId=anchor.dataset.gallerySection,id=anchor.dataset.galleryBlock,copyId=crypto.randomUUID(),item=programStore.current.getSnapshot().find(entry=>entry.id===managedProgram.id);if(!item)return;const prefix='detail:'+sectionId+':'+id+':',copyStyles=fields=>{const result={...fields};for(const [key,value] of Object.entries(fields || {}))if(key.startsWith(prefix))result['detail:'+sectionId+':'+copyId+':'+key.slice(prefix.length)]=structuredClone(value);return result;};const sections=detailSections(item).map(section=>section.id!==sectionId?section:{...section,elements:section.elements.flatMap(element=>element.id===id?[element,{...structuredClone(element),id:copyId}]:[element])});programStore.current.update(item.id,{detail:{...item.detail,sections},fieldStyles:copyStyles(item.fieldStyles),deviceFieldStyles:Object.fromEntries(Object.entries(item.deviceFieldStyles || {}).map(([device,styles])=>[device,copyStyles(styles)]))});}}>복제</button><button type="button" onClick={()=>{updateDetailElement(managedProgram.id,anchor.dataset.gallerySection,anchor.dataset.galleryBlock,{visible:false});setSelected(null);}}>숨기기</button><button type="button" onClick={()=>{if(window.confirm('이 항목을 로컬 초안에서 삭제할까요?')){const sectionId=anchor.dataset.gallerySection,id=anchor.dataset.galleryBlock;updateDetails(managedProgram.id,sections=>sections.map(section=>section.id===sectionId?{...section,elements:section.elements.filter(element=>element.id!==id)}:section));setSelected(null);}}}>삭제</button><small>항목을 드래그해 순서를 변경할 수 있습니다.</small></>}
       {selected.kind === 'digitalCategory' && <>
         <strong>카테고리 버튼</strong><small>이름과 디자인을 수정하고 버튼을 드래그해 순서를 바꾸세요.</small>
         <label>이름 <input value={(sections[catalogKey]?.catalogCategories || categoryDefaults).find(item=>item.id===anchor.dataset.digitalCategoryId)?.name || ''} onChange={e=>{flushPendingText();updateDigitalCategory(anchor.dataset.digitalCategoryId,{name:e.target.value});}} /></label>

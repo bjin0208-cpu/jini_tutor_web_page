@@ -20,7 +20,7 @@ export function createDigitalContentStore(kind='digital') {
     update: (id, patch) => set(items.map(item => item.id === id ? {...item, ...patch} : item)),
     add: sourceId => {
       const source = items.find(item => item.id === sourceId);
-      const item = source ? structuredClone(source) : kind==='gallery' ? {name:'새 작품',description:'설명을 입력하세요.',category:'',detail:{sections:['작품 설명','제작 과정','작품 이미지'].map(title=>({id:crypto.randomUUID(),title,visible:true,hideWhenEmpty:true,elements:[]}))}} : {name:'새 콘텐츠', description:'설명을 입력하세요.', category:'', priceType:'', price:null, detail:{sections:[{id:crypto.randomUUID(),title:'상세 설명',visible:true,hideWhenEmpty:true,elements:[]},{id:crypto.randomUUID(),title:'미리보기 이미지',visible:true,hideWhenEmpty:true,elements:[]}]}};
+      const item = source ? structuredClone(source) : kind==='gallery' ? {name:'새 작품',description:'',category:'',detail:{showHero:false,showDate:false,sections:[{id:crypto.randomUUID(),title:'',visible:true,hideWhenEmpty:false,elements:[]}]}} : {name:'새 콘텐츠', description:'설명을 입력하세요.', category:'', priceType:'', price:null, detail:{sections:[{id:crypto.randomUUID(),title:'상세 설명',visible:true,hideWhenEmpty:true,elements:[]},{id:crypto.randomUUID(),title:'미리보기 이미지',visible:true,hideWhenEmpty:true,elements:[]}]}};
       item.id = crypto.randomUUID(); item.visible = true;
       if (source && item.detail?.sections) {
         const remap = new Map();

@@ -37,7 +37,7 @@ export function GalleryVideo({url, editing}) {
   const [error, setError] = useState(false);
   useEffect(() => {
     setError(false);
-    if (!parsed || !mount.current || editing) return;
+    if (!parsed || !mount.current) return;
     const host = mount.current, doc = host.ownerDocument;
     let player, cancelled = false;
     loadYouTube(doc).then(api => {
@@ -46,11 +46,12 @@ export function GalleryVideo({url, editing}) {
       player = new api.Player(node, { host:'https://www.youtube-nocookie.com', videoId:parsed.id, playerVars:{autoplay:0, playsinline:1, origin:window.location.origin}, events:{onError:()=>setError(true)} });
     }).catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; player?.destroy(); host.replaceChildren(); };
-  }, [parsed?.id, editing]);
-  if (editing) return <div className="jt-gallery-youtube" data-gallery-video-edit="true"><div className={'jt-gallery-youtube-frame'+(parsed?.portrait?' is-portrait':'')}><div className="jt-gallery-video-overlay">영상 영역 선택 · 주소 수정</div></div></div>;
+  }, [parsed?.id]);
+  if (url?.startsWith('blob:')) return <div className="jt-gallery-youtube"><video controls preload="metadata" src={url}/>{editing && <button type="button" data-gallery-video-edit="true">영상 변경</button>}</div>;
+  if (editing && !parsed && !url) return <div className="jt-gallery-youtube" data-gallery-video-edit="true"><div className="jt-gallery-youtube-frame"><button type="button" className="jt-gallery-video-overlay">영상 영역 선택 · 주소 수정</button></div></div>;
   if (!parsed) {
-    try { const safe = new URL(url); if (['http:','https:'].includes(safe.protocol) && !safe.username && !safe.password) return /\.(mp4|webm)$/i.test(safe.pathname) ? <div className="jt-gallery-youtube"><video controls preload="metadata" src={safe.href}>동영상을 재생할 수 없습니다.</video></div> : <div className="jt-gallery-youtube"><a href={safe.href} target="_blank" rel="noreferrer">영상 열기</a></div>; } catch {}
+    try { const safe = new URL(url); if (['http:','https:'].includes(safe.protocol) && !safe.username && !safe.password) return /\.(mp4|webm)$/i.test(safe.pathname) ? <div className="jt-gallery-youtube"><video controls preload="metadata" src={safe.href}>동영상을 재생할 수 없습니다.</video>{editing && <button type="button" data-gallery-video-edit="true">영상 변경</button>}</div> : <div className="jt-gallery-youtube"><a href={safe.href} target="_blank" rel="noreferrer">영상 열기</a>{editing && <button type="button" data-gallery-video-edit="true">영상 주소 편집</button>}</div>; } catch {}
     return null;
   }
-  return <div className="jt-gallery-youtube"><div ref={mount} className={'jt-gallery-youtube-frame'+(parsed.portrait?' is-portrait':'')} />{error && <p className="jt-gallery-video-error" role="alert">영상을 불러올 수 없거나 외부 재생이 제한되어 있습니다. 원본 영상에서 확인해 주세요.</p>}<p><a href={parsed.original} target="_blank" rel="noreferrer">유튜브에서 보기 ↗</a></p></div>;
+  return <div className="jt-gallery-youtube"><div className={'jt-gallery-youtube-frame'+(parsed.portrait?' is-portrait':'')}><div ref={mount} />{editing && <button type="button" className="jt-gallery-video-edit-button" data-gallery-video-edit="true" aria-label="영상 주소 편집">✎</button>}</div>{error && <p className="jt-gallery-video-error" role="alert">영상을 불러올 수 없거나 외부 재생이 제한되어 있습니다. 원본 영상에서 확인해 주세요.</p>}<p><a href={parsed.original} target="_blank" rel="noreferrer">유튜브에서 보기 ↗</a></p></div>;
 }

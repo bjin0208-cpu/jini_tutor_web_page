@@ -128,3 +128,7 @@
 .home-visual-preview [data-editor-category-drop="before"]{box-shadow:inset 5px 0 #6b27a5}
 .home-visual-preview [data-editor-category-drop="after"]{box-shadow:inset -5px 0 #6b27a5}
 .home-visual-preview [data-editor-category-add]{min-width:44px}
+
+.home-media-move{position:absolute;top:-30px;left:50%;transform:translateX(-50%);pointer-events:auto;background:#673299;color:white;padding:3px 12px;border-radius:5px;cursor:move;font-size:14px}
+
+html:has(.jt-gallery-lightbox) .home-image-selection{display:none}
