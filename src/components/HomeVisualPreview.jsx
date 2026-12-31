@@ -402,6 +402,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       if(destination.id)setManagedId(destination.id);setEditorPage(destination.path);return;
     }
     if (target.isContentEditable) { if (target.closest('a[href],area[href]')) event.preventDefault(); event.stopPropagation(); return; }
+    const galleryVideo=target.closest('[data-gallery-video-edit]');
+    if(isGalleryPage && galleryVideo){event.preventDefault();event.stopPropagation();setSelected({kind:'galleryVideo',element:galleryVideo});return;}
     const digitalCategory=target.closest('[data-digital-category-id]');
     if (isCreativePage && digitalCategory) {
       event.preventDefault(); event.stopPropagation();
@@ -1000,6 +1002,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <button type="button" title="이 페이지 편집" aria-label="이 페이지 편집" onClick={event=>{event.preventDefault();event.stopPropagation();navigateInEditor();}}>↗</button>
     </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && panelTarget && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{historyGroup.current=e.target.type==='range' ? `${selection?.selector}:${e.target.closest('label')?.textContent?.replace(/\d+%/g,'')}` : null;identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating home-visual-panel-tools" role="toolbar" aria-label="선택한 요소 편집 도구">
+      {selected.kind === 'galleryVideo' && <><strong>작품 영상</strong><label>영상 주소 <input type="url" value={managedProgram?.detail?.videoUrl || ''} onChange={e=>{if(managedProgram)programStore.current.update(managedProgram.id,{detail:{...managedProgram.detail,videoUrl:e.target.value}});}} placeholder="https://" /></label></>}
       {selected.kind === 'digitalCategory' && <>
         <strong>카테고리 버튼</strong><small>이름과 디자인을 수정하고 버튼을 드래그해 순서를 바꾸세요.</small>
         <label>이름 <input value={(sections[catalogKey]?.catalogCategories || categoryDefaults).find(item=>item.id===anchor.dataset.digitalCategoryId)?.name || ''} onChange={e=>{flushPendingText();updateDigitalCategory(anchor.dataset.digitalCategoryId,{name:e.target.value});}} /></label>
