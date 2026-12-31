@@ -1,5 +1,5 @@
 // Resolve links without allowing external URLs to become editor routes.
-export function resolveEditorDestination(href, origin, currentPath, programs) {
+export function resolveEditorDestination(href, origin, currentPath, programs, digitalItems = []) {
   if (!href) return null;
   let url;
   try { url = new URL(href, origin + currentPath); } catch { return null; }
@@ -10,10 +10,14 @@ export function resolveEditorDestination(href, origin, currentPath, programs) {
     if (programs.some(item => item.id === id)) path = '/apps/' + encodeURIComponent(id);
     else if (path === currentPath) return null;
   } else if (url.hash && path === currentPath) return null;
-  if (path === '/' || path === '/apps') return {path, available:true};
+  if (path === '/' || path === '/apps' || path === '/digital') return {path, available:true};
   if (path.startsWith('/apps/')) {
     let id; try { id = decodeURIComponent(path.slice(6)); } catch { return null; }
     if (programs.some(item => item.id === id)) return {path:'/apps/'+encodeURIComponent(id), id, available:true};
+  }
+  if (path.startsWith('/digital/')) {
+    let id; try { id = decodeURIComponent(path.slice(9)); } catch { return null; }
+    if (digitalItems.some(item => item.id === id)) return {path:'/digital/'+encodeURIComponent(id), id, available:true};
   }
   return {path, available:false};
 }

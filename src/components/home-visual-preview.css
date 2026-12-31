@@ -118,3 +118,7 @@
 .home-image-handle.handle-nw{left:-7px;top:-7px;cursor:nwse-resize}.home-image-handle.handle-n{left:calc(50% - 7px);top:-7px;cursor:ns-resize}.home-image-handle.handle-ne{right:-7px;top:-7px;cursor:nesw-resize}.home-image-handle.handle-e{right:-7px;top:calc(50% - 7px);cursor:ew-resize}.home-image-handle.handle-se{right:-7px;bottom:-7px;cursor:nwse-resize}.home-image-handle.handle-s{left:calc(50% - 7px);bottom:-7px;cursor:ns-resize}.home-image-handle.handle-sw{left:-7px;bottom:-7px;cursor:nesw-resize}.home-image-handle.handle-w{left:-7px;top:calc(50% - 7px);cursor:ew-resize}
 
 .home-visual-preview .jt-detail-empty-image{display:grid;place-items:center;min-height:120px;margin:1rem 0;border:2px dashed #8a62b3;border-radius:10px;color:#543276;background:#faf7ff;font:700 18px/1.5 Pretendard,sans-serif;cursor:pointer}
+
+/* This action exists only inside the editor's catalogue preview. */
+.home-visual-preview .jt-digital-add{min-height:180px;display:grid;place-items:center;padding:24px;border:2px dashed #9b73bd;background:#faf7fd;color:#4f2775;font:700 20px/1.5 Pretendard,sans-serif;cursor:pointer}
+.home-visual-preview:not(.is-preview-mode) [data-digital-category-id]:hover{outline:2px solid #8a45c6;outline-offset:3px}
