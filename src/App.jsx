@@ -17,7 +17,7 @@ import Footer from './components/Footer';
 import SampleModal from './components/SampleModal';
 import PaymentModal from './components/PaymentModal';
 import MyPageModal from './components/MyPageModal';
-import AdminDrawer from './components/AdminDrawer';
+const AdminDrawer = React.lazy(() => import('./components/AdminDrawer'));
 import AuthModal from './components/AuthModal';
 import RefundPolicyModal from './components/RefundPolicyModal';
 
@@ -90,7 +90,7 @@ function Homepage() {
   // server has confirmed admin access again. Failed checks still unmount it.
   const adminDrawer = isAdminOpen && (auth.isAdmin || auth.loading) ? (
     <div hidden={auth.loading || !auth.isAdmin}>
-      <AdminDrawer courses={courses} setCourses={setCourses} reviews={reviews} setReviews={setReviews} accessAvailable={auth.isAdmin && !auth.loading} onClose={() => setIsAdminOpen(false)} />
+      <React.Suspense fallback={<p>관리자 화면을 불러오는 중입니다.</p>}><AdminDrawer courses={courses} setCourses={setCourses} reviews={reviews} setReviews={setReviews} accessAvailable={auth.isAdmin && !auth.loading} onClose={() => setIsAdminOpen(false)} /></React.Suspense>
     </div>
   ) : null;
 

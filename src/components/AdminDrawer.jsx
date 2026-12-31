@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Settings, Plus, Edit, Trash2, ShoppingBag, Layers, Image, Video, Upload, MessageSquare, AlertTriangle, Star, Send, ChevronDown, ChevronUp } from 'lucide-react';
-import HomeVisualPreview from './HomeVisualPreview';
+const HomeVisualPreview = React.lazy(() => import('./HomeVisualPreview'));
 
 export default function AdminDrawer({ courses, setCourses, reviews, setReviews, accessAvailable = true, onClose }) {
   const [activeTab, setActiveTab] = useState('courses'); // courses, reviews, orders
@@ -180,7 +180,7 @@ export default function AdminDrawer({ courses, setCourses, reviews, setReviews, 
           </button>
         </div>
 
-        {editorOpen && <div hidden={activeTab !== 'home-preview'}><HomeVisualPreview active={activeTab === 'home-preview' && accessAvailable} activationKey={editorActivation} onDirtyChange={setEditorDirty} onExit={closeEditor} /></div>}
+        {editorOpen && <div hidden={activeTab !== 'home-preview'}><React.Suspense fallback={<p>시각 편집기를 불러오는 중입니다.</p>}><HomeVisualPreview active={activeTab === 'home-preview' && accessAvailable} activationKey={editorActivation} onDirtyChange={setEditorDirty} onExit={closeEditor} /></React.Suspense></div>}
         {/* Courses CRUD Tab */}
         {activeTab === 'courses' && (
           <div className="space-y-6">

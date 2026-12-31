@@ -648,6 +648,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'card');
   }
   function drop(event) {
+    if(event.target.closest?.('[data-free-design]'))return;
     if(isGalleryPage && isDetailPage && event.dataTransfer.files?.length && event.target.closest('.jt-detail-sections')){event.preventDefault();event.stopPropagation();const block=event.target.closest('[data-gallery-block]');addGalleryFiles(Array.from(event.dataTransfer.files),block?.dataset.gallerySection,block?.dataset.galleryBlock);return;}
     const block=event.target.closest('[data-gallery-block]'),sourceBlock=dragged.current;
     if(isGalleryPage && block && sourceBlock?.type==='galleryBlock'){

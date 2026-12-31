@@ -6,11 +6,14 @@ const limit=(n,min,max)=>Math.min(max,Math.max(min,Number.isFinite(Number(n))?Nu
 export const createDesignArea=()=>({version:1,width:DESIGN_WIDTH,height:560,background:'#ffffff',backgroundOpacity:0,objects:[],deviceOverrides:{}});
 export function createDesignObject(type,patch={}){
  if(!DESIGN_TYPES.includes(type)) throw new Error('지원하지 않는 디자인 요소입니다.');
- return {id:uid(),type,x:80,y:60,width:type==='audio'?360:240,height:type==='audio'?56:160,rotation:0,opacity:1,locked:false,...(type==='text'?{text:'글자를 입력하세요',fontSize:32,fontFamily:'Pretendard',fontWeight:700,color:'#333333',textAlign:'left',lineHeight:1.5,letterSpacing:0}:{}),...(type==='shape'?{shape:'rectangle',fill:'#a78bda',stroke:'#573c77',strokeWidth:2}:{}),...patch};
+ return {id:uid(),type,x:80,y:60,width:type==='audio'?360:type==='video'?320:240,height:type==='audio'?56:type==='video'?180:160,rotation:0,opacity:1,locked:false,...(type==='text'?{text:'글자를 입력하세요',fontSize:32,fontFamily:'Pretendard',fontWeight:700,color:'#333333',textAlign:'left',lineHeight:1.5,letterSpacing:0}:{}),...(type==='shape'?{shape:'rectangle',fill:'#a78bda',stroke:'#573c77',strokeWidth:2}:{}),...patch};
 }
 export function resolveDesign(area,device='desktop'){
  const overrides=area.deviceOverrides?.[device] || {};
  return {...area,...(overrides.area || {}),objects:(area.objects || []).map(item=>({...item,...overrides.objects?.[item.id]}))};
+}
+export function patchDesignContent(area,id,patch){
+ return {...area,objects:(area.objects || []).map(item=>item.id===id?{...item,...patch}:item)};
 }
 export function patchDesignObject(area,id,patch,scope='common'){
  if(!(area.objects || []).some(item=>item.id===id))return area;
