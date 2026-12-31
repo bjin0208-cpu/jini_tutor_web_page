@@ -122,3 +122,9 @@
 /* This action exists only inside the editor's catalogue preview. */
 .home-visual-preview .jt-digital-add{min-height:180px;display:grid;place-items:center;padding:24px;border:2px dashed #9b73bd;background:#faf7fd;color:#4f2775;font:700 20px/1.5 Pretendard,sans-serif;cursor:pointer}
 .home-visual-preview:not(.is-preview-mode) [data-digital-category-id]:hover{outline:2px solid #8a45c6;outline-offset:3px}
+
+/* Insertion markers are editor-only and follow wrapped category rows. */
+.home-visual-preview [data-editor-category-id][draggable="true"]{cursor:grab}
+.home-visual-preview [data-editor-category-drop="before"]{box-shadow:inset 5px 0 #6b27a5}
+.home-visual-preview [data-editor-category-drop="after"]{box-shadow:inset -5px 0 #6b27a5}
+.home-visual-preview [data-editor-category-add]{min-width:44px}

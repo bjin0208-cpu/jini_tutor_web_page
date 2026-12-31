@@ -5,6 +5,7 @@ import { createHomeSectionsStore } from '../src/data/homeSections.js';
 import { createEditorHistory } from '../src/data/editorHistory.js';
 import { patchScopedFlat } from '../src/data/responsiveStyles.js';
 import { resolveEditorDestination } from '../src/data/editorNavigation.js';
+import { reorderEditorCategory } from '../src/data/editorCategoryOrder.js';
 
 test('six requested categories and no invented products',()=>{
  assert.deepEqual(defaultDigitalCategories.map(x=>x.name),['강의 자료','실습 활동지','교육용 콘텐츠','디자인 자료','음원·영상','전자책·템플릿']);
@@ -49,4 +50,28 @@ test('category button styles stay scoped to the selected device',()=>{
  assert.equal(patch.deviceButtonStyles.mobile.backgroundColor,'#eeeeee');
  assert.equal(patch.deviceButtonStyles.tablet.backgroundColor,'#123456');
  assert.equal(item.buttonStyle.color,'#222222');
+});
+
+test('category reorder uses stable IDs, preserves hidden entries and ignores invalid moves',()=>{
+ const a={id:'a',name:'A'},hidden={id:'hidden',visible:false},b={id:'b',name:'B'},c={id:'c',name:'C'};
+ const list=[a,hidden,b,c], result=reorderEditorCategory(list,'a','b',true);
+ assert.deepEqual(result.map(item=>item.id),['hidden','b','a','c']);
+ assert.deepEqual(list.map(item=>item.id),['a','hidden','b','c']);
+ assert.equal(result[0],hidden);
+ assert.equal(reorderEditorCategory(list,'a','unknown'),list);
+ assert.equal(reorderEditorCategory(list,'a','a'),list);
+});
+
+test('category ordering participates in undo and redo without changing content',async()=>{
+ const sections=createHomeSectionsStore(), content=createDigitalContentStore();
+ const id=content.add();content.update(id,{category:'lecture-materials'});
+ const history=createEditorHistory({sections,digital:content});
+ const list=sections.getSnapshot().digital.catalogCategories;
+ sections.update('digital',{catalogCategories:reorderEditorCategory(list,'lecture-materials','design',true)});
+ await Promise.resolve();
+ assert.equal(sections.getSnapshot().digital.catalogCategories[3].id,'lecture-materials');
+ assert.equal(content.getSnapshot()[0].category,'lecture-materials');
+ history.undo();assert.equal(sections.getSnapshot().digital.catalogCategories[0].id,'lecture-materials');
+ history.redo();assert.equal(sections.getSnapshot().digital.catalogCategories[3].id,'lecture-materials');
+ assert.equal(content.getSnapshot().length,1);history.dispose();
 });

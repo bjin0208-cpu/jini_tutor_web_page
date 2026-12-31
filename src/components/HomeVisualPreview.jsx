@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import JTWith from './JTWith';
 import { createHomeHeroStore } from '../data/homeHero';
 import { imageAlignmentOffset } from '../data/imageAlignment';
+import { reorderEditorCategory } from '../data/editorCategoryOrder';
 import { resolveEditorDestination } from '../data/editorNavigation';
 import { getDetailSections } from '../data/programDetails';
 import { createHomeCategoryStore } from '../data/homeCategories';
@@ -109,6 +110,12 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [mode, setMode] = useState('edit');
   const [selection, setSelection] = useState(null);
   const [activeStyleKeys, setActiveStyleKeys] = useState(null);
+  const addDigitalCategory = useCallback(() => {
+    const section=sectionsStore.current.getSnapshot().digital;
+    const list=section?.catalogCategories || defaultDigitalCategories;
+    sectionsStore.current.update('digital',{catalogCategories:[...list,{id:crypto.randomUUID(),name:'새 카테고리',visible:true}]});
+  }, []);
+
   // Keep the preview component stable while a contentEditable field is being typed.
   const addDigitalContent = useCallback(category => {
     const id=digitalStore.current.add();
@@ -170,6 +177,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const floating = useRef(null);
   const backgroundPending = useRef(false);
   const dragged = useRef(null);
+  const categoryGesture = useRef(null);
+  const suppressCategoryClick = useRef(false);
   const pendingText = useRef(null);
   const resetting = useRef(false);
   const historyRef = useRef(null);
@@ -344,8 +353,9 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   function refreshCards() {}
   function select(event) {
     const target = event.target;
-    if (target.closest('[data-editor-nav-actions],[data-image-handles],[data-digital-add]')) return;
+    if (target.closest('[data-editor-nav-actions],[data-image-handles],[data-digital-add],[data-editor-category-add]')) return;
     if(suppressImageClick.current){suppressImageClick.current=false;event.preventDefault();event.stopPropagation();return;}
+    if(suppressCategoryClick.current){suppressCategoryClick.current=false;event.preventDefault();event.stopPropagation();return;}
     if (mode === 'preview') {
       const link = target.closest('a');
       if (link) {
@@ -377,8 +387,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const digitalCategory=target.closest('[data-digital-category-id]');
     if (isDigitalPage && digitalCategory) {
       event.preventDefault(); event.stopPropagation();
-      const label=digitalCategory.querySelector('[data-digital-category-name]');
-      if(label){label.contentEditable='true';setSelected({kind:'digitalCategory',element:digitalCategory});label.focus();}
+      setSelected({kind:'digitalCategory',element:digitalCategory});
       return;
     }
     event.preventDefault(); event.stopPropagation();
@@ -701,6 +710,41 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     frameDocument.addEventListener('pointerdown',down,true);frameDocument.addEventListener('pointermove',move,true);frameDocument.addEventListener('pointerup',up,true);frameDocument.addEventListener('pointercancel',up,true);
     return()=>{frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);imageGesture.current=null;historyGroup.current=null;};
   },[frameDocument,mode,active]);
+  // Use pointer capture so category dragging also works across wrapped rows.
+  useEffect(()=>{
+    if(!frameDocument || !active || mode!=='edit')return;
+    const clear=()=>frameDocument.querySelectorAll('[data-editor-category-drop]').forEach(node=>node.removeAttribute('data-editor-category-drop'));
+    const down=event=>{
+      const button=event.target.closest?.('[data-editor-category-id]');
+      if(!button || !button.draggable || event.button!==0)return;
+      categoryGesture.current={pointer:event.pointerId,id:button.dataset.editorCategoryId,scope:button.dataset.editorCategoryScope,startX:event.clientX,startY:event.clientY,moved:false,target:null,after:false};
+      try{button.setPointerCapture(event.pointerId);}catch{}
+      event.preventDefault();
+    };
+    const move=event=>{
+      const gesture=categoryGesture.current;if(!gesture || gesture.pointer!==event.pointerId)return;
+      if(!gesture.moved && Math.hypot(event.clientX-gesture.startX,event.clientY-gesture.startY)<6)return;
+      gesture.moved=true;
+      const target=frameDocument.elementFromPoint(event.clientX,event.clientY)?.closest('[data-editor-category-id]');
+      clear();gesture.target=null;
+      if(!target || target.dataset.editorCategoryScope!==gesture.scope || target.dataset.editorCategoryId===gesture.id)return;
+      const box=target.getBoundingClientRect();gesture.target=target.dataset.editorCategoryId;gesture.after=event.clientX>=box.left+box.width/2;
+      target.dataset.editorCategoryDrop=gesture.after?'after':'before';event.preventDefault();
+    };
+    const up=event=>{
+      const gesture=categoryGesture.current;if(!gesture || gesture.pointer!==event.pointerId)return;
+      clear();categoryGesture.current=null;
+      if(!gesture.moved)return;
+      suppressCategoryClick.current=true;setTimeout(()=>{suppressCategoryClick.current=false;},0);
+      if(event.type==='pointercancel' || !gesture.target)return;
+      const section=sectionsStore.current.getSnapshot()[gesture.scope],list=section?.catalogCategories || [];
+      const next=reorderEditorCategory(list,gesture.id,gesture.target,gesture.after);
+      if(next!==list)sectionsStore.current.update(gesture.scope,{catalogCategories:next});
+      setSelected(null);
+    };
+    frameDocument.addEventListener('pointerdown',down,true);frameDocument.addEventListener('pointermove',move,true);frameDocument.addEventListener('pointerup',up,true);frameDocument.addEventListener('pointercancel',up,true);
+    return()=>{frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);clear();categoryGesture.current=null;};
+  },[frameDocument,active,mode]);
   const imageDoubleClick=event=>{
     if(mode!=='edit')return;
     const target=event.target.closest?.('img,.jt-featured-icon,.jt-detail-image,.jt-detail-empty-image');
@@ -734,7 +778,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     const label=Array.from(labelElement?.childNodes || []).filter(node=>node.nodeType===Node.TEXT_NODE).map(node=>node.textContent).join('').trim();
     if(element.type==='checkbox') return;
     let keys;
-    if(selected?.kind==='digitalCategory') keys=({'버튼 배경':['backgroundColor'],'버튼 글자색':['color'],'테두리 색상':['borderColor'],'테두리 두께':['borderWidth'],'둥글기':['borderRadius']})[label];
+    if(selected?.kind==='digitalCategory') keys=({'글꼴':['fontFamily'],'글자 크기':['fontSize'],'글자 굵기':['fontWeight'],'버튼 배경':['backgroundColor'],'버튼 글자색':['color'],'테두리 색상':['borderColor'],'테두리 두께':['borderWidth'],'둥글기':['borderRadius']})[label];
     else if(label.startsWith('정렬') && selected?.kind==='image') keys=['--jt-image-x'];
     else if(label.startsWith('가로 위치') && selected?.kind==='image') keys=['--jt-image-x'];
     else if(label.startsWith('세로 위치') && selected?.kind==='image') keys=['--jt-image-y'];
@@ -859,11 +903,12 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       {!isHomePage && <div className="home-visual-control-group" role="group" aria-label={isCatalogPage ? (isDigitalPage?'콘텐츠 목록 관리':'프로그램 목록 관리') : (isDigitalPage?'콘텐츠 상세 관리':'프로그램 상세 관리')}>
         <span className="home-visual-group-title">{isCatalogPage ? (isDigitalPage?'▣ 콘텐츠 목록 관리':'▣ 프로그램 목록 관리') : `▣ ${plainText(managedProgram?.name)} 상세 관리`}</span>
         <div className="program-editor-fields">
-          {isCatalogPage && <details open={isDigitalPage || undefined}><summary>카테고리 관리</summary>
+          {isCatalogPage && !isDigitalPage && <details><summary>카테고리 관리</summary>
             <p>{isDigitalPage?'카테고리를 삭제해도 콘텐츠는 삭제되지 않습니다.':'기존 프로그램의 분야와 연결되며 삭제 시 프로그램은 삭제되지 않습니다.'}</p>
             {((sections[catalogKey]?.catalogCategories) ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}))).map((category,index,all)=><div key={category.id} className="program-detail-element"><label>분야 이름<input value={category.name} onChange={e=>{const name=e.target.value;sectionsStore.current.update(catalogKey,{catalogCategories:all.map(item=>item.id===category.id?{...item,name,aliases:[...new Set([...(item.aliases || []),item.name])]}:item)});}}/></label>{isDigitalPage && <label><input type="checkbox" checked={category.visible!==false} onChange={e=>sectionsStore.current.update(catalogKey,{catalogCategories:all.map(item=>item.id===category.id?{...item,visible:e.target.checked}:item)})}/> 표시</label>}<div className="home-visual-group-actions"><button type="button" disabled={index===0} onClick={()=>sectionsStore.current.update(catalogKey,{catalogCategories:shift(all,category.id,-1)})}>앞으로</button><button type="button" disabled={index===all.length-1} onClick={()=>sectionsStore.current.update(catalogKey,{catalogCategories:shift(all,category.id,1)})}>뒤로</button><button type="button" onClick={()=>{if(window.confirm(isDigitalPage?'이 카테고리를 삭제할까요? 콘텐츠는 유지됩니다.':'이 분야를 목록에서 삭제할까요? 프로그램은 유지됩니다.'))sectionsStore.current.update(catalogKey,{catalogCategories:all.filter(item=>item.id!==category.id)});}}>삭제</button></div></div>)}
             <button type="button" onClick={()=>{const all=(sections[catalogKey]?.catalogCategories) ?? [...new Set(programs.map(item=>item.category ?? defaultHomePrograms.find(original=>original.id===item.id)?.category).filter(Boolean))].map(name=>({id:name,name,aliases:[]}));sectionsStore.current.update(catalogKey,{catalogCategories:[...all,{id:crypto.randomUUID(),name:'새 분야',aliases:[]}]});}}>분야 추가</button>
           </details>}
+          {isCatalogPage && isDigitalPage && (sections.digital?.catalogCategories || defaultDigitalCategories).some(item=>item.visible===false) && <details><summary>숨긴 카테고리</summary><div className="home-visual-group-actions">{(sections.digital?.catalogCategories || defaultDigitalCategories).filter(item=>item.visible===false).map(item=><button type="button" key={item.id} onClick={()=>updateDigitalCategory(item.id,{visible:true})}>{item.name} 다시 표시</button>)}</div></details>}
           {isCatalogPage && <label>{isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} <select aria-label={isDigitalPage?'관리할 콘텐츠':'관리할 프로그램'} value={managedProgram?.id || ''} onChange={e=>{const id=e.target.value;setManagedId(id);if(isDetailPage){flushPendingText();setSelected(null);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}}>{programs.map(item=><option key={item.id} value={item.id}>{plainText(item.name)}{item.visible===false?' (숨김)':''}</option>)}</select></label>}
           {isCatalogPage && <div className="home-visual-group-actions"><button type="button" onClick={()=>{const id=programStore.current.add();setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>추가</button><button type="button" disabled={!managedProgram} onClick={()=>{const id=programStore.current.add(managedProgram.id);setManagedId(id);setEditorPage(catalogPath+'/'+encodeURIComponent(id));}}>복제</button><button type="button" disabled={!managedProgram} onClick={()=>managedProgram && programStore.current.update(managedProgram.id,{visible:managedProgram.visible===false})}>{managedProgram?.visible===false?'다시 표시':'숨기기'}</button><button type="button" disabled={!managedProgram} onClick={()=>{if(managedProgram && window.confirm('이 프로그램을 로컬 초안에서 삭제할까요? 이미지 원본과 공개 데이터는 삭제되지 않습니다.')){programStore.current.remove(managedProgram.id);setManagedId('');setEditorPage(catalogPath);}}}>삭제</button></div>}
           {isCatalogPage && <div className="home-visual-group-actions">{[-1,1].map(direction=><button type="button" key={direction} disabled={!managedProgram || !programs[programs.findIndex(item=>item.id===managedProgram.id)+direction]} onClick={()=>{const target=programs[programs.findIndex(item=>item.id===managedProgram.id)+direction];if(target)programStore.current.move(managedProgram.id,target.id,direction>0);}}>{direction<0?'앞으로':'뒤로'}</button>)}</div>}
@@ -923,7 +968,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} onDigitalAdd={addDigitalContent} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} />, frameDocument.getElementById('preview-root'))}
     </div>
     </div>
     </div>
@@ -936,13 +981,19 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     </div>,frameDocument.body)}
     {active && mode === 'edit' && selected && panelTarget && createPortal(<div ref={floating} onFocusCapture={e=>identifyStyleControl(e.target)} onChangeCapture={e=>{historyGroup.current=e.target.type==='range' ? `${selection?.selector}:${e.target.closest('label')?.textContent?.replace(/\d+%/g,'')}` : null;identifyStyleControl(e.target);onDirtyChange(true);}} className="home-visual-floating home-visual-panel-tools" role="toolbar" aria-label="선택한 요소 편집 도구">
       {selected.kind === 'digitalCategory' && <>
-        <strong>카테고리 버튼</strong><small>화면의 이름을 직접 입력하거나 아래에서 수정하세요.</small>
+        <strong>카테고리 버튼</strong><small>이름과 디자인을 수정하고 버튼을 드래그해 순서를 바꾸세요.</small>
         <label>이름 <input value={(sections.digital?.catalogCategories || defaultDigitalCategories).find(item=>item.id===anchor.dataset.digitalCategoryId)?.name || ''} onChange={e=>{flushPendingText();updateDigitalCategory(anchor.dataset.digitalCategoryId,{name:e.target.value});}} /></label>
+        <label>글꼴 <select defaultValue="" onChange={e=>{setActiveStyleKeys(['fontFamily']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontFamily:e.target.value});}}><option value="">기본</option><option value="Pretendard, sans-serif">프리텐다드</option><option value="'Noto Serif KR', serif">Noto Serif KR</option><option value="'Nanum Gothic', sans-serif">나눔고딕</option></select></label>
+        <label>글자 크기 <input type="number" min="16" max="80" defaultValue="18" onChange={e=>{setActiveStyleKeys(['fontSize']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontSize:`${Math.max(16,Math.min(80,Number(e.target.value)))}px`});}} /></label>
+        <label>글자 굵기 <select defaultValue="" onChange={e=>{setActiveStyleKeys(['fontWeight']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{fontWeight:e.target.value});}}><option value="">기본</option><option value="500">500</option><option value="600">600</option><option value="700">700</option><option value="800">800</option></select></label>
         <label>버튼 배경 <input type="color" defaultValue="#ffffff" onChange={e=>{setActiveStyleKeys(['backgroundColor']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{backgroundColor:e.target.value});}} /></label>
         <label>버튼 글자색 <input type="color" defaultValue="#41235c" onChange={e=>{setActiveStyleKeys(['color']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{color:e.target.value});}} /></label>
         <label>테두리 색상 <input type="color" defaultValue="#bca7d5" onChange={e=>{setActiveStyleKeys(['borderColor']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{borderColor:e.target.value});}} /></label>
         <label>테두리 두께 <input type="number" min="0" max="8" defaultValue="1" onChange={e=>{setActiveStyleKeys(['borderWidth']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{borderWidth:`${Math.max(0,Math.min(8,Number(e.target.value)))}px`});}} /></label>
         <label>둥글기 <input type="number" min="0" max="60" defaultValue="24" onChange={e=>{setActiveStyleKeys(['borderRadius']);setDigitalCategoryStyle(anchor.dataset.digitalCategoryId,{borderRadius:`${Math.max(0,Math.min(60,Number(e.target.value)))}px`});}} /></label>
+        <button type="button" onClick={()=>{updateDigitalCategory(anchor.dataset.digitalCategoryId,{visible:false});setSelected(null);}}>카테고리 숨기기</button>
+        <button type="button" onClick={()=>{if(window.confirm('이 카테고리를 삭제할까요? 연결된 콘텐츠는 삭제되지 않습니다.')){const list=sectionsStore.current.getSnapshot().digital?.catalogCategories || defaultDigitalCategories;sectionsStore.current.update('digital',{catalogCategories:list.filter(item=>item.id!==anchor.dataset.digitalCategoryId)});setSelected(null);}}}>카테고리 삭제</button>
+
       </>}
       {selected.kind === 'text' && <>
         <strong>문구</strong>
