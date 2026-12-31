@@ -1,0 +1,17 @@
+// Local-only font library. The content document stores only a stable family ID.
+const DB=import.meta.env?.DEV && typeof window!=='undefined' && new URLSearchParams(window.location.search).has('editorStorageTest')?'jt-with-font-library-test':'jt-with-font-library',STORE='fonts';
+function open(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function transact(mode,operation){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode),request=operation(tx.objectStore(STORE));tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
+export const listFonts=()=>transact('readonly',store=>store.getAll());
+export const removeFont=id=>transact('readwrite',store=>store.delete(id));
+function sfntName(bytes){try{const view=new DataView(bytes),count=view.getUint16(4),size=view.byteLength;for(let i=0;i<count;i++){const pos=12+i*16;if(pos+16>size)break;if(view.getUint32(pos)!==0x6e616d65)continue;const offset=view.getUint32(pos+8),length=view.getUint32(pos+12);if(offset+length>size)break;const records=view.getUint16(offset+2),strings=offset+view.getUint16(offset+4);let fallback='';for(let j=0;j<records;j++){const record=offset+6+j*12;if(record+12>offset+length)break;const platform=view.getUint16(record),nameId=view.getUint16(record+6),n=view.getUint16(record+8),at=strings+view.getUint16(record+10);if(![1,16].includes(nameId)||at+n>offset+length)continue;let name='';if(platform===0||platform===3){for(let p=0;p+1<n;p+=2)name+=String.fromCharCode(view.getUint16(at+p));}else name=new TextDecoder('latin1').decode(new Uint8Array(bytes,at,n));name=name.replace(/\0/g,'').trim();if(nameId===16&&name)return name;if(!fallback&&name)fallback=name;}return fallback;}}catch{}return '';}
+export async function addFont(file){
+ if(!/\.(ttf|otf|woff2?)$/i.test(file.name)||file.size>30*1024*1024)throw new Error('TTF, OTF, WOFF, WOFF2 글꼴만 등록할 수 있으며 파일당 최대 30MB입니다.');
+ const bytes=await file.arrayBuffer(),view=new DataView(bytes);if(bytes.byteLength<12||![0x00010000,0x4f54544f,0x74727565,0x774f4646,0x774f4632].includes(view.getUint32(0)))throw new Error('지원하지 않거나 손상된 글꼴 파일입니다.');
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join(''),id='JTFont_'+hash;
+ const existing=await transact('readonly',store=>store.get(id));if(existing)return {font:existing,duplicate:true};
+ const family=new FontFace(id,bytes);try{await family.load();}catch{throw new Error('글꼴 파일을 읽을 수 없습니다. 파일이 손상되었는지 확인해 주세요.');}
+ const name=sfntName(bytes)||file.name.replace(/\.(ttf|otf|woff2?)$/i,'');const font={id,name,fileName:file.name,bytes,createdAt:Date.now()};await transact('readwrite',store=>store.put(font));return {font,duplicate:false};
+}
+const loads=new WeakMap();
+export async function loadFont(id,doc){if(!id?.startsWith('JTFont_')||!doc)return;let loaded=loads.get(doc);if(!loaded){loaded=new Map();loads.set(doc,loaded);}if(loaded.has(id))return loaded.get(id);const promise=(async()=>{const font=await transact('readonly',store=>store.get(id));if(!font)throw new Error('등록된 글꼴을 찾을 수 없습니다.');const Face=doc.defaultView?.FontFace || FontFace,face=new Face(id,font.bytes);await face.load();doc.fonts.add(face);})();loaded.set(id,promise);try{await promise;}catch(error){loaded.delete(id);throw error;}}

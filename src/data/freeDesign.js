@@ -56,3 +56,18 @@ export function moveGalleryBlock(item,sourceSection,sourceId,targetSection,targe
  const moveStyles=fields=>Object.fromEntries(Object.entries(fields || {}).map(([key,value])=>[key.startsWith(oldPrefix)?newPrefix+key.slice(oldPrefix.length):key,value]));
  return {detail:{...item.detail,sections:next},fieldStyles:moveStyles(item.fieldStyles),deviceFieldStyles:Object.fromEntries(Object.entries(item.deviceFieldStyles || {}).map(([device,fields])=>[device,moveStyles(fields)]))};
 }
+
+// The visual bottom of rotated objects must stay inside the area.
+export function minimumDesignHeight(area,scope='common',device='desktop') {
+ const devices=scope==='common'?['desktop','tablet','mobile']:[device];
+ return Math.max(100,...devices.flatMap(name=>resolveDesign(area,name).objects.map(item=>{
+  const angle=(Number(item.rotation)||0)*Math.PI/180,half=(Math.abs(Math.sin(angle))*item.width+Math.abs(Math.cos(angle))*item.height)/2;
+  return Math.ceil(item.y+item.height/2+half);
+ })));
+}
+// Keep every nonzero alpha pixel, including translucent shadows and antialiased edges.
+export function alphaBounds(rgba,width,height){
+ let left=width,top=height,right=-1,bottom=-1;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(rgba[(y*width+x)*4+3]>0){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+ return right<0?null:{x:left/width,y:top/height,width:(right-left+1)/width,height:(bottom-top+1)/height};
+}
