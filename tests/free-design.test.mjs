@@ -12,3 +12,16 @@ test('nested image assets survive local draft packing and recovery',async()=>{co
 test('content changes apply across devices without changing device geometry',()=>{const item=createDesignObject('video'),base={...createDesignArea(),objects:[item]},mobile=patchDesignObject(base,item.id,{x:300},'mobile'),result=patchDesignContent(mobile,item.id,{url:'https://example.com/video'});assert.equal(resolveDesign(result,'mobile').objects[0].url,'https://example.com/video');assert.equal(resolveDesign(result,'desktop').objects[0].url,'https://example.com/video');assert.equal(resolveDesign(result,'mobile').objects[0].x,300);});
 test('sticker alpha bounds preserve translucent edge pixels',async()=>{const {alphaBounds}=await import('../src/data/freeDesign.js');const rgba=new Uint8Array(4*4*4);rgba[(1*4+1)*4+3]=1;rgba[(2*4+2)*4+3]=255;assert.deepEqual(alphaBounds(rgba,4,4),{x:.25,y:.25,width:.5,height:.5});assert.equal(alphaBounds(new Uint8Array(16),2,2),null);});
 test('height protects rotated elements and device overrides',async()=>{const {minimumDesignHeight}=await import('../src/data/freeDesign.js');const object=createDesignObject('image',{x:0,y:400,width:200,height:100,rotation:90});const area={...createDesignArea(),objects:[object],deviceOverrides:{mobile:{objects:{[object.id]:{y:900}}}}};assert.equal(minimumDesignHeight(area,'desktop','desktop'),550);assert.equal(minimumDesignHeight(area,'common','desktop'),1050);});
+
+
+test('video replacements fit native portrait, square and landscape ratios without changing positions',async()=>{
+ const {setDesignVideoSource}=await import('../src/data/freeDesign.js');
+ const item=createDesignObject('video',{x:100,y:80,width:300,height:168.75});
+ let area={...createDesignArea(),height:900,objects:[item]};
+ area=patchDesignObject(area,item.id,{x:150,y:100,width:240,height:135},'mobile');
+ for(const ratio of [9/16,1,16/9,4/3]){
+  const next=setDesignVideoSource(area,item.id,'blob:video',ratio);
+  for(const device of ['desktop','mobile']){const old=resolveDesign(area,device).objects[0],now=resolveDesign(next,device).objects[0];assert.ok(Math.abs(now.width/now.height-ratio)<1e-10);assert.equal(now.x,old.x);assert.equal(now.y,old.y);assert.ok(now.y+now.height<=resolveDesign(next,device).height);}
+  area=next;
+ }
+});

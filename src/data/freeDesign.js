@@ -71,3 +71,18 @@ export function alphaBounds(rgba,width,height){
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(rgba[(y*width+x)*4+3]>0){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
  return right<0?null:{x:left/width,y:top/height,width:(right-left+1)/width,height:(bottom-top+1)/height};
 }
+
+// Replace a video's source and fit its frame to its native aspect in every layout.
+export function setDesignVideoSource(area,id,url,aspect){
+ const source=(area.objects||[]).find(item=>item.id===id);
+ if(!source || source.type!=='video')return area;
+ const valid=Number.isFinite(aspect)&&aspect>0;
+ const fit=(item,height)=>{if(!valid)return {};const width=Math.max(1,Math.min(item.width,DESIGN_WIDTH-item.x,Math.max(1,height-item.y)*aspect));return {width,height:width/aspect};};
+ const base={...source,url,...fit(source,area.height)};
+ const deviceOverrides=Object.fromEntries(Object.entries(area.deviceOverrides||{}).map(([device,settings])=>{
+  const override=settings.objects?.[id];if(!override)return [device,settings];
+  const resolved=resolveDesign(area,device),item=resolved.objects.find(entry=>entry.id===id);
+  return [device,{...settings,objects:{...settings.objects,[id]:{...override,...fit(item,resolved.height)}}}];
+ }));
+ return {...area,objects:area.objects.map(item=>item.id===id?base:item),deviceOverrides};
+}
