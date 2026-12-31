@@ -32,7 +32,7 @@ export function duplicateDesignObject(area,id){
  const index=area.objects.findIndex(item=>item.id===id);if(index<0)return area;
  const original=area.objects[index],copy={...structuredClone(original),id:uid(),x:original.x+20,y:original.y+20};
  const objects=[...area.objects];objects.splice(index+1,0,copy);
- const deviceOverrides=Object.fromEntries(Object.entries(area.deviceOverrides || {}).map(([device,settings])=>[device,{...settings,objects:{...settings.objects,...(settings.objects?.[id]?{[copy.id]:structuredClone(settings.objects[id])}:{})}}]));
+ const deviceOverrides=Object.fromEntries(Object.entries(area.deviceOverrides || {}).map(([device,settings])=>[device,{...settings,objects:{...settings.objects,...(settings.objects?.[id]?{[copy.id]:{...structuredClone(settings.objects[id]),...(settings.objects[id].x!==undefined?{x:settings.objects[id].x+20}:{}),...(settings.objects[id].y!==undefined?{y:settings.objects[id].y+20}:{})}}:{})}}]));
  return {...area,objects,deviceOverrides};
 }
 export function resizeDesignObject(item,dx,dy,aspectLocked=true){

@@ -118,6 +118,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [draftStatus, setDraftStatus] = useState('로컬 초안을 확인하는 중입니다.');
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
   const [panelTarget, setPanelTarget] = useState(null);
+  const [activeDesignId,setActiveDesignId]=useState(null);
   const [mode, setMode] = useState('edit');
   const [selection, setSelection] = useState(null);
   const [activeStyleKeys, setActiveStyleKeys] = useState(null);
@@ -376,6 +377,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   function reset() { resetting.current = true; pendingText.current=null; originals.current.clear(); heroStore.current.reset(); categoryStore.current.reset(); appProgramStore.current.reset(); digitalStore.current.reset(); galleryStore.current.reset(); brandStore.current.reset(); sharedStore.current.reset(); sectionsStore.current.reset(); setSelected(null); setGapX(''); setGapY(''); setImageSize(100); setRevision(value => value + 1); onDirtyChange(false); window.setTimeout(() => { resetting.current = false; }, 0); }
   function refreshCards() {}
   function select(event) {
+    if(event.target.closest?.('[data-free-design],.free-design-panel,[data-free-design-picker]'))return;
+    setActiveDesignId(null);
     const target = event.target;
     if (target.closest('[data-editor-nav-actions],[data-image-handles],[data-digital-add],[data-editor-category-add]')) return;
     if(suppressImageClick.current){suppressImageClick.current=false;event.preventDefault();event.stopPropagation();return;}
@@ -838,7 +841,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     return()=>{frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);clear();categoryGesture.current=null;};
   },[frameDocument,active,mode]);
   const imageDoubleClick=event=>{
-    if(mode!=='edit')return;
+    if(mode!=='edit' || event.target.closest?.('[data-free-design]'))return;
     const media=event.target.closest?.('video,audio,[data-gallery-video-edit],[data-gallery-audio-edit]');
     if(isGalleryPage && media){const id=media.closest('[data-program-id]')?.dataset.programId,sectionId=media.closest('[data-detail-section-id]')?.dataset.detailSectionId,elementId=media.closest('[data-detail-element-id]')?.dataset.detailElementId;if(id){event.preventDefault();event.stopPropagation();galleryMediaTarget.current={programId:id,sectionId,elementId,kind:media.matches('audio,[data-gallery-audio-edit]')?'audio':'video'};galleryMediaPicker.current?.click();}return;}
     const target=event.target.closest?.('img,.jt-featured-icon,.jt-detail-image,.jt-detail-empty-image');
@@ -1068,7 +1071,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} galleryStore={galleryStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} onGalleryAdd={addGalleryArtwork} onGalleryCategoryAdd={addGalleryCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} galleryStore={galleryStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} onGalleryAdd={addGalleryArtwork} onGalleryCategoryAdd={addGalleryCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} designEditor={{scope:styleScope,panelTarget,frameDocument,activeId:activeDesignId,onSelect:id=>{setSelected(null);setActiveDesignId(id);},onHistoryGroup:start=>{historyGroup.current=start?'gesture:'+crypto.randomUUID():null;},registerFile:file=>{const url=URL.createObjectURL(file);urls.current.push(url);imageFiles.current.set(url,file);return url;}}} />, frameDocument.getElementById('preview-root'))}
     </div>
     </div>
     </div>
