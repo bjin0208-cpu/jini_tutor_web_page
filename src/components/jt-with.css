@@ -262,3 +262,5 @@ body,.jt-site,.jt-legacy,.jt-readable-dark,.jt-text-size{font-family:var(--jt-re
 .jt-gallery-block:hover>[data-gallery-drag-handle],.jt-gallery-block:focus-within>[data-gallery-drag-handle]{opacity:1}
 
 .jt-gallery-block .jt-gallery-youtube video{width:100%;height:auto}
+
+.jt-gallery-block[data-gallery-drop-target="before"]{box-shadow:0 -4px #6b35a5}.jt-gallery-block[data-gallery-drop-target="after"]{box-shadow:0 4px #6b35a5}

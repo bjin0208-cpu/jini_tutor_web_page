@@ -1,3 +1,4 @@
+import { moveGalleryBlock } from '../data/freeDesign';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import JTWith from './JTWith';
@@ -790,6 +791,17 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
     frameDocument.addEventListener('pointerdown',down,true);frameDocument.addEventListener('pointermove',move,true);frameDocument.addEventListener('pointerup',up,true);frameDocument.addEventListener('pointercancel',up,true);
     return()=>{frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);imageGesture.current=null;historyGroup.current=null;};
   },[frameDocument,mode,active]);
+  // A dedicated pointer handle avoids native image drag and cross-frame DnD conflicts.
+  useEffect(()=>{
+    if(!frameDocument || !active || mode!=='edit' || !isGalleryPage || !isDetailPage)return;
+    let gesture=null;
+    const clear=()=>frameDocument.querySelectorAll('[data-gallery-drop-target]').forEach(node=>node.removeAttribute('data-gallery-drop-target'));
+    const down=event=>{const handle=event.target.closest?.('[data-gallery-drag-handle]'),block=handle?.closest('[data-gallery-block]');if(!block || event.button!==0)return;flushPendingText();gesture={pointer:event.pointerId,source:block.dataset.galleryBlock,section:block.dataset.gallerySection,x:event.clientX,y:event.clientY,moved:false};try{handle.setPointerCapture(event.pointerId);}catch{}event.preventDefault();event.stopPropagation();};
+    const move=event=>{if(!gesture || event.pointerId!==gesture.pointer)return;if(!gesture.moved && Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<6)return;gesture.moved=true;clear();const target=frameDocument.elementFromPoint(event.clientX,event.clientY)?.closest('[data-gallery-block]');if(target && target.dataset.galleryBlock!==gesture.source){const rect=target.getBoundingClientRect();gesture.target=target.dataset.galleryBlock;gesture.targetSection=target.dataset.gallerySection;gesture.after=event.clientY>rect.top+rect.height/2;target.setAttribute('data-gallery-drop-target',gesture.after?'after':'before');}else gesture.target=null;event.preventDefault();};
+    const up=event=>{if(!gesture || event.pointerId!==gesture.pointer)return;const current=gesture;gesture=null;clear();if(current.moved && current.target){const item=programStore.current.getSnapshot().find(entry=>entry.id===managedProgram?.id),patch=moveGalleryBlock(item,current.section,current.source,current.targetSection,current.target,current.after);if(patch)programStore.current.update(item.id,patch);setSelected(null);}event.preventDefault();event.stopPropagation();};
+    frameDocument.addEventListener('pointerdown',down,true);frameDocument.addEventListener('pointermove',move,true);frameDocument.addEventListener('pointerup',up,true);frameDocument.addEventListener('pointercancel',up,true);
+    return()=>{clear();frameDocument.removeEventListener('pointerdown',down,true);frameDocument.removeEventListener('pointermove',move,true);frameDocument.removeEventListener('pointerup',up,true);frameDocument.removeEventListener('pointercancel',up,true);};
+  },[frameDocument,active,mode,isGalleryPage,isDetailPage,managedProgram?.id]);
   // Use pointer capture so category dragging also works across wrapped rows.
   useEffect(()=>{
     if(!frameDocument || !active || mode!=='edit')return;

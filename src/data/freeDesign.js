@@ -40,3 +40,16 @@ export function resizeDesignObject(item,dx,dy,aspectLocked=true){
  const width=limit(item.width+dx,minWidth,DESIGN_WIDTH*2),height=aspectLocked?width*item.height/item.width:limit(item.height+dy,20,4000);
  return {width,height};
 }
+export function moveGalleryBlock(item,sourceSection,sourceId,targetSection,targetId,after=false){
+ if(!item || sourceId===targetId)return null;
+ const sections=item.detail?.sections || [],source=sections.find(section=>section.id===sourceSection),target=sections.find(section=>section.id===targetSection);
+ const entry=source?.elements?.find(element=>element.id===sourceId);
+ if(!entry || !target?.elements?.some(element=>element.id===targetId))return null;
+ const next=sections.map(section=>section.id===sourceSection?{...section,elements:section.elements.filter(element=>element.id!==sourceId)}:section).map(section=>{
+  if(section.id!==targetSection)return section;
+  const elements=[...section.elements],index=elements.findIndex(element=>element.id===targetId);elements.splice(index+(after?1:0),0,entry);return {...section,elements};
+ });
+ const oldPrefix=`detail:${sourceSection}:${sourceId}:`,newPrefix=`detail:${targetSection}:${sourceId}:`;
+ const moveStyles=fields=>Object.fromEntries(Object.entries(fields || {}).map(([key,value])=>[key.startsWith(oldPrefix)?newPrefix+key.slice(oldPrefix.length):key,value]));
+ return {detail:{...item.detail,sections:next},fieldStyles:moveStyles(item.fieldStyles),deviceFieldStyles:Object.fromEntries(Object.entries(item.deviceFieldStyles || {}).map(([device,fields])=>[device,moveStyles(fields)]))};
+}
