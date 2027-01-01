@@ -16,7 +16,8 @@ import { createHomeSharedStore } from '../data/homeShared';
 import { createHomeSectionsStore } from '../data/homeSections';
 import { clearStyleField, patchScopedGroup, patchScopedFlat, hasStyleOverride } from '../data/responsiveStyles';
 import { createEditorHistory } from '../data/editorHistory';
-import { loadLocalDraft, saveLocalDraft, packDraft, unpackDraft } from '../data/localEditorDraft';
+import { loadLocalDraft, saveLocalDraft, packDraft, unpackDraft, queueLocalDraftWrite, referencedFontIds } from '../data/localEditorDraft';
+import { listFonts } from '../data/localFonts';
 import './home-visual-preview.css';
 
 const pages = [['/', '홈'], ['/class', '지니튜터 클래스'], ['/apps', '앱 & 프로그램'], ['/digital', '디지털 콘텐츠'], ['/gallery', '크리에이티브 갤러리'], ['/about', 'JT 소개'], ['/account', '로그인 / 마이페이지'], ['/admin', '관리자']];
@@ -181,6 +182,8 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   const [frameDocument, setFrameDocument] = useState(null);
   const urls = useRef([]);
   const imageFiles = useRef(new Map());
+  const pendingFiles = useRef(new Set());
+  const trackPendingFile = promise => { const task=Promise.resolve(promise); pendingFiles.current.add(task); scheduleDraft.current(); task.finally(()=>{pendingFiles.current.delete(task);scheduleDraft.current();}).catch(()=>{}); return task; };
   const scheduleDraft = useRef(() => {});
   const saveDraftNow = useRef(() => {});
   const composing = useRef(false);
@@ -242,25 +245,38 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
   }, [onDirtyChange]);
   useEffect(() => {
     const stores={hero:heroStore.current,categories:categoryStore.current,programs:appProgramStore.current,digital:digitalStore.current,gallery:galleryStore.current,brand:brandStore.current,shared:sharedStore.current,sections:sectionsStore.current};
-    let cancelled=false, ready=false, timer=null, chain=Promise.resolve(), revision=0;
+    let cancelled=false, ready=false, timer=null, revision=0, lastSavedAt=null;
+    const schedule=()=>{if(!ready)return;revision++;clearTimeout(timer);if(!cancelled)setDraftStatus('저장되지 않은 변경 사항 있음');timer=setTimeout(write,800);};
     const write=()=>{
       if(!ready)return Promise.resolve(false);
       clearTimeout(timer);timer=null;
       if(composing.current){schedule();return Promise.resolve(false);}
+      const input=frame.current?.contentDocument?.activeElement;
+      if(input?.matches?.('textarea[data-design-control]'))input.blur();
       flushPendingText();
-      const current=++revision;
-      let record;
-      try { record=packDraft(Object.fromEntries(Object.entries(stores).map(([key,store])=>[key,store.getSnapshot()])),imageFiles.current); }
-      catch(error) { if(!cancelled)setDraftStatus(`임시 저장 실패: ${error.message}`); return Promise.resolve(false); }
-      if(!cancelled)setDraftStatus('로컬 임시 저장 중…');
-      chain=chain.catch(()=>{}).then(()=>saveLocalDraft(record)).then(()=>{if(!cancelled && current===revision)setDraftStatus('이 기기에 임시 저장됨');return true;}).catch(error=>{if(!cancelled && current===revision)setDraftStatus(`임시 저장 실패: ${error.message || '저장 공간과 브라우저 설정을 확인해 주세요.'}`);return false;});
-      return chain;
+      if(!cancelled)setDraftStatus('임시 저장 중');
+      return queueLocalDraftWrite(async()=>{
+        try {
+          while(pendingFiles.current.size){const results=await Promise.allSettled([...pendingFiles.current]);if(results.some(result=>result.status==='rejected'))throw new Error('첨부 파일 처리를 완료하지 못했습니다.');}
+          flushPendingText();
+          const current=revision;
+          const snapshot=Object.fromEntries(Object.entries(stores).map(([key,store])=>[key,store.getSnapshot()]));
+          const fontIds=referencedFontIds(snapshot);
+          if(fontIds.length){const available=new Map((await listFonts()).map(font=>[font.id,font]));if(fontIds.some(id=>!(available.get(id)?.bytes instanceof ArrayBuffer) || !available.get(id).bytes.byteLength))throw new Error('사용 중인 글꼴 파일이 이 브라우저에 없어 저장하지 않았습니다.');}
+          const record=packDraft(snapshot,imageFiles.current);
+          record.savedAt=Math.max(record.savedAt,(lastSavedAt ?? 0)+1);
+          await saveLocalDraft(record,lastSavedAt);
+          lastSavedAt=record.savedAt;
+          if(!cancelled && current===revision)setDraftStatus(`임시 저장 완료 (${new Date(record.savedAt).toLocaleString('ko-KR')})`);
+          return true;
+        } catch(error) {let message=error.message || '저장 공간과 브라우저 설정을 확인해 주세요.';if(error.name==='QuotaExceededError'){message='브라우저 저장 공간이 부족합니다. 기존 파일을 삭제하기 전에 백업해 주세요.';try{const estimate=await navigator.storage?.estimate?.();if(estimate?.quota)message+=` (사용 약 ${Math.ceil((estimate.usage || 0)/1048576)}MB / 전체 약 ${Math.floor(estimate.quota/1048576)}MB)`;}catch{}}if(!cancelled)setDraftStatus(`임시 저장 실패: ${message}`);return false;}
+      });
     };
-    const schedule=()=>{if(!ready)return;clearTimeout(timer);if(!cancelled)setDraftStatus('변경사항 임시 저장 대기 중…');timer=setTimeout(write,800);};
     scheduleDraft.current=schedule;saveDraftNow.current=write;
     const unsub=Object.values(stores).map(store=>store.subscribe(schedule));
     loadLocalDraft().then(record=>{
       if(cancelled)return;
+      lastSavedAt=record?.savedAt ?? null;
       if(record){
         const data=unpackDraft(record,imageFiles.current,urls.current);
         if(data.digital == null) data.digital=[];
@@ -271,7 +287,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
         historyRef.current=createEditorHistory(stores,{onChange:setHistoryStatus,group:()=>historyGroup.current});
         setHistoryStatus(historyRef.current.status());onDirtyChange(true);
       }
-      ready=true;setDraftReady(true);setDraftStatus(record?'이 기기의 임시 저장본을 복구했습니다.':'로컬 임시 저장 준비됨');
+      ready=true;setDraftReady(true);setDraftStatus(record?.savedAt?`임시 저장 완료 (${new Date(record.savedAt).toLocaleString('ko-KR')})`:'로컬 임시 저장 준비됨');
     }).catch(error=>{if(!cancelled){setDraftReady(true);setDraftStatus(`임시 저장 사용 불가: ${error.message || '브라우저 저장소를 확인해 주세요.'}`);}});
     const pagehide=()=>{if(timer || pendingText.current)write();};
     window.addEventListener('pagehide',pagehide);
@@ -950,7 +966,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => { if (anchor?.isContentEditable) commitText(anchor); setSelected(null); setMode('preview'); }}>◉ 미리보기</button>
       <button type="button" onClick={() => { setSelected(null); setFullscreen(value => !value); }}>{fullscreen ? '↙ 기존 화면' : '↗ 전체화면'}</button>
       {testFrame && <button type="button" onClick={() => { if(anchor?.isContentEditable) commitText(anchor); flushPendingText(); setSelected(null); setFrameDocument(null); setFrameGeneration(value=>value+1); }}>시험: 프레임 재생성</button>}
-      <button type="button" onClick={onExit}>✕ 편집 종료</button>
+      <button type="button" onClick={async()=>{if(await saveDraftNow.current())onExit();else if(window.confirm('임시 저장을 완료하지 못했습니다. 종료하면 저장되지 않은 변경 사항이 사라질 수 있습니다. 종료할까요?'))onExit();}}>✕ 편집 종료</button>
       <button type="button" className="home-visual-cancel" onClick={reset}>↶ 전체 편집 취소</button>
       <button type="button" onClick={() => saveDraftNow.current()}>임시 저장</button>
     </div>
@@ -1072,7 +1088,7 @@ export default function HomeVisualPreview({ active = true, activationKey = 0, on
       <div className="home-visual-frame-stage" style={{width:sizes[viewport] * frameScale,height:frameHeight * frameScale}}>
         <iframe key={frameGeneration} ref={frame} title="홈페이지 반응형 미리보기" sandbox="allow-scripts allow-same-origin allow-popups" srcDoc={frameHtml} onLoad={e => { flushPendingText(); setFrameDocument(e.currentTarget.contentDocument); }} style={{display:'block',width:sizes[viewport],height:frameHeight,border:0,transform:`scale(${frameScale})`,transformOrigin:'top left'}} />
       </div>
-      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} galleryStore={galleryStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} onGalleryAdd={addGalleryArtwork} onGalleryCategoryAdd={addGalleryCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} designEditor={{scope:styleScope,panelTarget,frameDocument,activeId:activeDesignId,onSelect:id=>{setSelected(null);if(activeDesignId!==id)setStyleScope('common');setActiveDesignId(id);},onHistoryGroup:start=>{historyGroup.current=start?'gesture:'+crypto.randomUUID():null;},onReplaceFont:(fontId,replacement)=>{const items=structuredClone(galleryStore.current.getSnapshot());for(const item of items)for(const section of item.detail?.sections || [])for(const element of section.elements || [])if(element.type==='design' && element.design){for(const object of element.design.objects || [])if(object.fontFamily===fontId)object.fontFamily=replacement;for(const device of Object.values(element.design.deviceOverrides || {}))for(const object of Object.values(device.objects || {}))if(object.fontFamily===fontId)object.fontFamily=replacement;}galleryStore.current.restore(items);},registerFile:file=>{const url=URL.createObjectURL(file);urls.current.push(url);imageFiles.current.set(url,file);return url;}}} />, frameDocument.getElementById('preview-root'))}
+      {frameDocument?.getElementById('preview-root') && createPortal(<StableJTWith key={revision} path={editorPage} onAccount={noAction} onAdmin={noAction} heroStore={heroStore.current} categoryStore={categoryStore.current} programStore={appProgramStore.current} digitalStore={digitalStore.current} galleryStore={galleryStore.current} onDigitalAdd={addDigitalContent} onDigitalCategoryAdd={addDigitalCategory} onGalleryAdd={addGalleryArtwork} onGalleryCategoryAdd={addGalleryCategory} brandStore={brandStore.current} sharedStore={sharedStore.current} sectionsStore={sectionsStore.current} editorMode={mode === 'edit'} designEditor={{scope:styleScope,panelTarget,frameDocument,activeId:activeDesignId,onSelect:id=>{setSelected(null);if(activeDesignId!==id)setStyleScope('common');setActiveDesignId(id);},onHistoryGroup:start=>{historyGroup.current=start?'gesture:'+crypto.randomUUID():null;},trackPendingFile,onReplaceFont:(fontId,replacement)=>{const items=structuredClone(galleryStore.current.getSnapshot());for(const item of items)for(const section of item.detail?.sections || [])for(const element of section.elements || [])if(element.type==='design' && element.design){for(const object of element.design.objects || [])if(object.fontFamily===fontId)object.fontFamily=replacement;for(const device of Object.values(element.design.deviceOverrides || {}))for(const object of Object.values(device.objects || {}))if(object.fontFamily===fontId)object.fontFamily=replacement;}galleryStore.current.restore(items);},registerFile:file=>{const url=URL.createObjectURL(file);urls.current.push(url);imageFiles.current.set(url,file);return url;}}} />, frameDocument.getElementById('preview-root'))}
     </div>
     </div>
     </div>

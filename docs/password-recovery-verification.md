@@ -10,3 +10,8 @@
 - 복구 중 새로고침 시 복구 화면을 다시 열려면 새 메일이 필요할 수 있다. 실제 운영 전 전체 흐름 검증이 필요하다.
 - Dashboard > Authentication > URL Configuration: 로컬 테스트 시 Site URL을 http://127.0.0.1:3000/ 로 설정하거나 실제 발송 방법의 redirect URL을 같은 주소로 지정하고 Redirect URLs에 해당 URL을 등록. 운영값은 원래 주소를 기록한 후 테스트를 마치면 복원한다. 발송 메일은 기본 Supabase recovery 템플릿(ConfirmationURL)을 사용한다.
 - 정식 배포나 DB/RLS/계정 변경은 이 작업에 포함하지 않는다.
+
+## 최근 관리자 로그인 상태
+
+- 사용자가 Supabase 인증 로그에서 비밀번호 복구 후 신규 로그인 실패(HTTP 400, Invalid login credentials)를 확인했다. 실패의 정확한 원인은 확인되지 않았다.
+- 이후 사용자가 직접 관리자 페이지에 정상 로그인했다고 확인했다. 추가 로그인 진단과 인증 코드 수정은 중단했다.
