@@ -10,8 +10,10 @@ export const defaultDigitalCategories = [
 
 export const defaultDigitalItems = [];
 
+export const createAboutDraft = () => [{id:'about-page',name:'JT 소개',description:'',visible:true,detail:{showHero:false,showDate:false,sections:[{id:'about-content',title:'',visible:true,hideWhenEmpty:false,elements:[]}]}}];
+
 export function createDigitalContentStore(kind='digital') {
-  let items = [];
+  let items = kind === 'about' ? createAboutDraft() : [];
   const listeners = new Set();
   const set = next => { items = next; listeners.forEach(listener => listener()); };
   return {
@@ -43,6 +45,6 @@ export function createDigitalContentStore(kind='digital') {
       next.splice(index + (after ? 1 : 0), 0, item); set(next);
     },
     restore: snapshot => set(structuredClone(snapshot)),
-    reset: () => set([]),
+    reset: () => set(kind === 'about' ? createAboutDraft() : []),
   };
 }

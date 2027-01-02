@@ -10,7 +10,7 @@ export function resolveEditorDestination(href, origin, currentPath, programs, di
     if (programs.some(item => item.id === id)) path = '/apps/' + encodeURIComponent(id);
     else if (path === currentPath) return null;
   } else if (url.hash && path === currentPath) return null;
-  if (path === '/' || path === '/apps' || path === '/digital' || path === '/gallery') return {path, available:true};
+  if (path === '/' || path === '/apps' || path === '/digital' || path === '/gallery' || path === '/about') return {path, available:true};
   if (path.startsWith('/apps/')) {
     let id; try { id = decodeURIComponent(path.slice(6)); } catch { return null; }
     if (programs.some(item => item.id === id)) return {path:'/apps/'+encodeURIComponent(id), id, available:true};
